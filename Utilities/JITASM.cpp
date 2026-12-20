@@ -293,8 +293,9 @@ void* jit_runtime_base::_add(asmjit::CodeHolder* code, usz align) noexcept
 #if defined(ARCH_ARM64)
 	// Instruction-cache maintenance for freshly copied code (trampolines, branch
 	// patchpoints). Nothing flushed these before; another core could fetch stale
-	// icache contents for this range.
-	asmjit::VirtMem::flushInstructionCache(p, codeSize);
+	// icache contents for this range. Covers the trailing alignment padding as well,
+	// since sections may be copied up to align(codeSize, align).
+	asmjit::VirtMem::flushInstructionCache(p, utils::align<usz>(codeSize, align));
 #endif
 
 	return p;
@@ -487,6 +488,10 @@ uchar* asmjit::inline_runtime::_alloc(usz size, usz align) noexcept
 asmjit::inline_runtime::~inline_runtime()
 {
 	utils::memory_protect(m_data, m_size, utils::protection::rx);
+#if defined(ARCH_ARM64)
+	// The caller may have written code before the destructor publishes the buffer as executable.
+	asmjit::VirtMem::flushInstructionCache(m_data, m_size);
+#endif
 }
 
 #if defined(ARCH_X64)
