@@ -140,8 +140,8 @@ TMPDIR=/fast/scratch/ps3-android-tower/gate-w2/tmp python3 -m unittest tools/aud
 
 | Gate | 标题 | Rung | 状态 | 阻塞原因 |
 | --- | --- | --- | --- | --- |
-| G1 | - | `installed_launch` | OPEN/BLOCKED | 无实体 ARM64 设备 |
-| G1 | - | `legal_fixture` | OPEN/BLOCKED | 无合法固件/自制程序证据 |
+| G1 | - | `installed_launch` | PREFLIGHT_ONLY | AVD 预检通过（`launch_origin=ui`、`launcher_entry`、uiautomator/PNG/logcat 齐全）；无实体 ARM64 设备 |
+| G1 | - | `legal_fixture` | PREFLIGHT_ONLY | AVD 预检通过：固定 MIT `rsxtimestamp`（fake_self `c34a1439…`）1800 帧 0 错误 PASS；无实体 ARM64 设备 |
 | G2 | MW2 | `menu` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
 | G2 | MW2 | `login` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
 | G2 | MW2 | `lobby` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
@@ -160,5 +160,10 @@ TMPDIR=/fast/scratch/ps3-android-tower/gate-w2/tmp python3 -m unittest tools/aud
 | G2 | BO1 | `sustained` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
 | G2 | BO1 | `reconnect` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
 | G2 | BO1 | `save_pause_exit` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+
+2026-12-20 预检（x86_64 AVD + RADV，非验收）：`installed_launch` 与 `legal_fixture` 的 artifact 已实测产出。
+`3b3eef9fa` 修复 ARM64 计数器校准：翻译环境（ndk_translation）下 `cntvct_el0` 按宿主 TSC 速率计数而
+`cntfrq_el0` 报固定 10 MHz，时钟快约 409 倍；改为对 `CLOCK_MONOTONIC` 实测后
+`rsxtimestamp done: 1800 frames, 0 bad timestamp pairs: PASS`（此前为 `RSX stopped at frame 1: FAIL`）。
 
 当前无 verdict；release guard 必须拒绝所有 release/remote 请求。
