@@ -19,6 +19,27 @@
 # while calling `add_subdirectory(Emu)` unconditionally, so a core-only Android
 # configuration is something upstream half-supports already.
 
+# Required-backend gate: fail configure instead of silently linking the dummy
+# target when a dependency the multiplayer target needs is absent. Vulkan RSX
+# (with its shader compilers), the LLVM JIT, RPCN/sys_net networking, audio and
+# HID pads are all mandatory on Android. This also catches an over-broad
+# -DUSE_SYSTEM_*=ON or a disabled feature sneaking in.
+if(NOT USE_VULKAN OR NOT WITH_LLVM)
+    message(FATAL_ERROR "ARMSX3 Android requires USE_VULKAN=ON and WITH_LLVM=ON")
+endif()
+foreach(_armsx3_required_target
+    3rdparty_vulkan 3rdparty_llvm
+    glslang spirv-cross-core spirv-cross-glsl
+    libcurl_static wolfssl libprotobuf libminiupnpc-static yaml-cpp
+    cubeb oboe soundtouch
+    hidapi::libusb usb-1.0-static Fusion)
+    if(NOT TARGET ${_armsx3_required_target})
+        message(FATAL_ERROR
+            "ARMSX3 Android: required target '${_armsx3_required_target}' is missing; "
+            "a required backend would otherwise fall back to a dummy target")
+    endif()
+endforeach()
+
 # rpcs3/Input/ is not a library upstream -- its sources are compiled straight
 # into the `rpcs3` executable, which lives inside `if (NOT ANDROID)`. So on
 # Android nothing builds them, yet rpcs3_emu references pad_thread and
@@ -58,14 +79,10 @@ add_library(armsx3-core SHARED
     # Reaches a user-picked folder through SAF on builds with no filesystem
     # permission, as an fs::device_base. See src/saf_device.h.
     src/saf_device.cpp
-    # Remote play capture: hands frames and audio from RPCS3's recording hook to the app.
-    src/remote_play.cpp
     # XMB mode: the boot sound and a game's SND0 and ICON1, decoded with the core's FFmpeg.
     src/xmb-media.cpp
     # XMB mode: videos Android cannot play (AVI, WMV, MPEG), FFmpeg to the surface and AAudio.
     src/xmb-player.cpp
-    # Remote play online hosting: a port opened on the router (UPnP) for the session.
-    src/remote_play_upnp.cpp
     # Carried from an earlier Android fork; no upstream equivalent.
     ${CMAKE_SOURCE_DIR}/rpcs3/dev/iso.cpp
     ${ARMSX3_INPUT_SOURCES}
@@ -104,6 +121,15 @@ target_compile_features(armsx3-core PRIVATE cxx_std_23)
 # already exists. librashader_ld.h is a header-only permissive loader that
 # dlopen()s librashader.so at runtime; nothing MPL-licensed is linked in. See the
 # licensing note at the top of upscalers/librashader_pass.h.
+#
+# 3rdparty/librashader is an external checkout, not a git submodule. Fail at
+# configure with the exact pin instead of compiling two translation units before
+# the missing header is noticed. Pin recorded in tools/deps/manifests/deps.json.
+if(NOT EXISTS "${CMAKE_SOURCE_DIR}/3rdparty/librashader/include/librashader_ld.h")
+    message(FATAL_ERROR
+        "ARMSX3: 3rdparty/librashader is missing; fetch SnowflakePowered/librashader at "
+        "87e8a97b50516d997defeaa168173dcd185d4022 (see tools/deps/manifests/BUILD.md)")
+endif()
 target_include_directories(rpcs3_emu PRIVATE
     ${CMAKE_SOURCE_DIR}/3rdparty/librashader/include
 )
@@ -145,7 +171,12 @@ set_property(SOURCE "${CMAKE_SOURCE_DIR}/rpcs3/Emu/Cell/SPUCommonRecompiler.cpp"
 # {fmt} is header-only and only the kit's sources and the adapter see it, never the rest of the
 # core. The engine's shaders ship compiled: nothing beyond the NDK is needed.
 # ---------------------------------------------------------------------------
-option(ARMSX3_ENABLE_ZEROFG "Build ZeroFG frame generation" ON)
+# Off by default: ZeroFG is an optional external checkout that FetchContent would
+# download from GitHub at configure time, and frame generation is outside the
+# supported target surface. A source-reproducible arm64 core configures without
+# network access; pass -DARMSX3_ENABLE_ZEROFG=ON (and optionally point
+# -DZEROFG_SOURCE_DIR=<local checkout>) to build it.
+option(ARMSX3_ENABLE_ZEROFG "Build ZeroFG frame generation" OFF)
 # The adapter is always built: without ARMSX3_HAS_ZEROFG every entry point is a no-op, so the
 # renderer calls it with no #ifdef of its own. It needs nothing of stdafx.h.
 set(_zerofg_adapter "${CMAKE_SOURCE_DIR}/rpcs3/Emu/RSX/VK/ZeroFG/VKZeroFG.cpp")
@@ -241,6 +272,25 @@ target_link_libraries(armsx3-core
     # xmb-player.cpp's sound.
     aaudio
 )
+
+# ---------------------------------------------------------------------------
+# Remote play (streaming to a second player's device) is outside the standalone
+# multiplayer target and off by default. One compile-time switch gates both
+# sides: the core references in rpcs3/Emu/RSX/VK/{VKPresent,VKGSRender}.* are
+# compiled out with ARMSX3_NO_REMOTE_PLAY, and the Android source side
+# (android/src/armsx3-core.cpp, app JNI/UI) uses the same macro. miniupnpc stays
+# linked: RPCN/NP UPnP uses it independently of remote play.
+# ---------------------------------------------------------------------------
+option(ARMSX3_ENABLE_REMOTE_PLAY "Build remote play capture and UPnP hosting" OFF)
+if(ARMSX3_ENABLE_REMOTE_PLAY)
+    target_sources(armsx3-core PRIVATE
+        src/remote_play.cpp
+        src/remote_play_upnp.cpp
+    )
+else()
+    target_compile_definitions(rpcs3_emu PUBLIC ARMSX3_NO_REMOTE_PLAY)
+    target_compile_definitions(armsx3-core PRIVATE ARMSX3_NO_REMOTE_PLAY)
+endif()
 
 # ---------------------------------------------------------------------------
 # ThinLTO (USE_LTO; android/build-variants.sh turns it on with ARMSX3_LTO=on)

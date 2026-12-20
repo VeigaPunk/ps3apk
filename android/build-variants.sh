@@ -29,7 +29,7 @@
 # to 7.1GB and lowmemorykiller took the process, with no signal in any log. The same build is
 # fine on Turnip. See the per-vkCmdEndRenderPass leak note in vkutils/device.cpp.
 #
-# All three build with NDK 29. The NDK is not a device-compatibility knob -- what gates devices
+# All four variants build with NDK 29. The NDK is not a device-compatibility knob -- what gates devices
 # is the API level and -march, and a device cannot tell which toolchain produced its binary. NDK
 # 28 was tried for the older two and does not compile this tree at all: fmt::throw_exception is a
 # class whose constructor and destructor are [[noreturn]], and clang 19 (NDK 28) does not
@@ -73,11 +73,21 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-: "${ANDROID_HOME:=$HOME/Library/Android/sdk}"
-: "${JAVA_HOME:=/Applications/Android Studio.app/Contents/jbr/Contents/Home}"
+# Android Studio's SDK lives at ~/Android/Sdk on Linux and ~/Library/Android/sdk
+# on macOS; honour an exported ANDROID_HOME first.
+if [ -z "${ANDROID_HOME:-}" ]; then
+	for _sdk in "$HOME/Android/Sdk" "$HOME/Library/Android/sdk"; do
+		if [ -d "$_sdk" ]; then ANDROID_HOME="$_sdk"; break; fi
+	done
+fi
+: "${ANDROID_HOME:=$HOME/Android/Sdk}"
+if [ -z "${JAVA_HOME:-}" ] && [ -x "/Applications/Android Studio.app/Contents/jbr/Contents/Home/bin/java" ]; then
+	JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
+fi
 : "${CMAKE_VERSION:=3.30.5}"
 : "${OUT_DIR:=$HOME/Downloads}"
-export ANDROID_HOME JAVA_HOME
+export ANDROID_HOME
+[ -n "${JAVA_HOME:-}" ] && export JAVA_HOME
 
 CMAKE_BIN="$ANDROID_HOME/cmake/$CMAKE_VERSION/bin"
 UI="$ROOT/android/armsx3-ui"
@@ -129,6 +139,20 @@ esac
 
 version_name() {
 	sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' "$UI/app/build.gradle.kts" | head -1
+}
+
+# The NDK ships its LLVM tools under one prebuilt/<host>/ directory. Pick the
+# installed host instead of assuming darwin-x86_64.
+ndk_llvm_bin() {
+	local ndk="$1" dir
+	for dir in "$ndk"/toolchains/llvm/prebuilt/*/bin; do
+		if [ -x "$dir/llvm-strip" ] && [ -x "$dir/llvm-readelf" ]; then
+			printf '%s\n' "$dir"
+			return 0
+		fi
+	done
+	echo "no llvm-strip/llvm-readelf under $ndk/toolchains/llvm/prebuilt/*/bin" >&2
+	return 1
 }
 
 build_variant() {
@@ -199,14 +223,15 @@ build_variant() {
 	# hundreds of files, and every compile that does not fit in RAM grows swap on the system disk).
 	PATH="$CMAKE_BIN:$PATH" ninja ${NINJA_JOBS:+-j "$NINJA_JOBS"} -C "$build_dir" android/libarmsx3-core.so
 
-	local strip="$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-strip"
+	local llvm_bin
+	llvm_bin="$(ndk_llvm_bin "$ANDROID_HOME/ndk/$ndk")" || return 1
+	local strip="$llvm_bin/llvm-strip"
 
 	# Instrumented exactly when it should be. A recording build without counters records nothing,
 	# and counters in any other build slow every user down and write files nobody collects.
 	# Captured, then matched without a pipe: under pipefail a `| grep -q` check can pass on a hit.
 	local sections instrumented=no
-	sections=$("$ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-readelf" -S \
-		"$build_dir/android/libarmsx3-core.so")
+	sections=$("$llvm_bin/llvm-readelf" -S "$build_dir/android/libarmsx3-core.so")
 	[[ "$sections" == *__llvm_prf_cnts* ]] && instrumented=yes
 
 	if [[ "$ARMSX3_PGO" == "generate" && "$instrumented" == "no" ]] || [[ "$ARMSX3_PGO" != "generate" && "$instrumented" == "yes" ]]; then

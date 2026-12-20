@@ -1,0 +1,1327 @@
+{
+  "schema": "ps3apk.deps",
+  "schema_version": 1,
+  "generated": "2026-12-20",
+  "project": {
+    "name": "ARMSX3",
+    "base_version": "1.9.5",
+    "base_version_code": 132,
+    "base_commit": "5500d41a3161bb5abf76f07977e79d182e868366",
+    "base_commit_subject": "Release 1.9.5 (versionCode 132)",
+    "license": "GPL-2.0-only",
+    "target": "android/arm64-v8a core (libarmsx3-core.so)",
+    "evidence_basis": {
+      "base_commit": "5500d41a3161bb5abf76f07977e79d182e868366 (branch tower/ps3apk/core-w1, worktree /home/vgpnk/Projects/ps3apk/.tower/worktrees/core-w1)",
+      "lead_worktree": "/home/vgpnk/Projects/ps3apk/.tower/worktrees/core (branch tower/ps3apk/core, uncommitted edits on top of 5500d41 observed 2026-12-20): pins all USE_SYSTEM_* in android/configure.sh, sets ARMSX3_ENABLE_ZEROFG=OFF and ARMSX3_ENABLE_REMOTE_PLAY=OFF, adds a configure-time check for 3rdparty/librashader, fixes darwin-x86_64 hardcoding in build-variants.sh/build-play-aab.sh, pins Abseil in 3rdparty/protobuf/CMakeLists.txt, updates README.md.",
+      "shell_worktree": "/home/vgpnk/Projects/ps3apk/.tower/worktrees/shell (branch tower/ps3apk/shell, commits 6040ff8, 577b336): minimal standalone app shell; recorded separately under referenced_app_toolchain.",
+      "line_numbers": "base-commit line numbers are from commit 5500d41 in core-w1. 'lead' line numbers refer to the core worktree as observed on 2026-12-20; the lead was still editing android/CMakeLists.txt while this manifest was written, so lead-tree line numbers may drift. Files under 3rdparty/, rpcs3/ and buildfiles/ are identical between base and lead except 3rdparty/protobuf/CMakeLists.txt (lead added the Abseil pin).",
+      "license_verification": "All 24 core-required submodules are uninitialized in core-w1. Their license files were read read-only from the lead worktree core checkouts, each verified to be at the exact gitlink commit (git -C 3rdparty/... rev-parse HEAD == pinned_commit, 2026-12-20). The 8 not-needed submodules are uninitialized everywhere observed; their licenses are marked UNKNOWN with verification commands."
+    },
+    "classification_semantics": {
+      "required-configure": "CMake configuration consumes files/directories from the dependency (add_subdirectory, include(), target_sources listing); missing or uninitialized breaks configure (or CMake generate).",
+      "required-build": "Configuration only adds an include directory; compilation fails if the dependency's headers are missing. On Android these are header-only uses (no library linked).",
+      "not-needed-on-android": "Neither configured nor compiled for the Android arm64 core with the pinned android/configure.sh options; not fetched by fetch-required.sh."
+    },
+    "gitlinks_verified": {
+      "command": "git ls-files -s | awk '$1==\"160000\"{print $2, $4}'",
+      "count": 32,
+      "note": "git ls-tree HEAD only lists top-level entries; submodule gitlinks live under 3rdparty/ and were read with git ls-files -s and cross-checked with git submodule status."
+    }
+  },
+  "toolchain": {
+    "ndk": {
+      "version": "29.0.14206865",
+      "release": "r29",
+      "clang_version": "21.0.0 (Android 13989888, +pgo, +bolt, +lto, +mlgo, based on r563880c)",
+      "host_prebuilt_observed": "linux-x86_64",
+      "expected_path": "$ANDROID_HOME/ndk/29.0.14206865",
+      "source": [
+        "android/configure.sh:22 (base; lead configure.sh:29) : \"${NDK_VERSION:=29.0.14206865}\"",
+        "android/build-variants.sh:96-99 (base; lead build-variants.sh:106-109) all variants pin 29.0.14206865",
+        "android/build-play-aab.sh:35 (lead) : \"${NDK_VERSION:=29.0.14206865}\"",
+        ".github/workflows/armsx3.yml:34 NDK_VERSION: 29.0.14206865",
+        "README.md:12 (lead) NDK 29.0.14206865 (clang 21)"
+      ],
+      "observed_on_host": "$ANDROID_HOME/ndk/29.0.14206865/source.properties Pkg.Revision=29.0.14206865 Pkg.ReleaseName=r29; clang --version reports Android ... clang version 21.0.0; prebuilt/ contains only linux-x86_64; aarch64-linux-android29-clang, -33-clang, -35-clang present"
+    },
+    "cmake": {
+      "version": "3.30.5",
+      "ninja": "bundled at $ANDROID_HOME/cmake/3.30.5/bin/ninja",
+      "source": [
+        "android/configure.sh:23 (base; lead configure.sh:30) : \"${CMAKE_VERSION:=3.30.5}\"",
+        "android/build-variants.sh:78 (base; lead build-variants.sh:87) : \"${CMAKE_VERSION:=3.30.5}\"",
+        ".github/workflows/armsx3.yml:35 CMAKE_VERSION: 3.30.5",
+        "CMakeLists.txt:1 cmake_minimum_required(VERSION 3.28)"
+      ],
+      "observed_on_host": "$ANDROID_HOME/cmake/3.30.5/bin/cmake --version -> cmake version 3.30.5; bin/ninja present; source.properties Pkg.Revision=3.30.5"
+    },
+    "android_platform": {
+      "core_default_api": 33,
+      "core_abi": "arm64-v8a",
+      "source": [
+        "android/configure.sh:24 (base; lead configure.sh:31) : \"${ANDROID_API:=33}\"",
+        "android/configure.sh:33-36 (base; lead configure.sh:40-43) -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-$ANDROID_API",
+        ".github/workflows/armsx3.yml:38 ANDROID_API: 33"
+      ],
+      "core_needs_android_sdk_platform": "no (NDK sysroot provides android-33 headers/libs; e.g. vulkan/vulkan_core.h, zlib.h, libz.so observed under ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot)"
+    },
+    "jdk": {
+      "minimum": "17",
+      "source": [
+        ".github/workflows/armsx3.yml:51-54 actions/setup-java temurin java-version '17'",
+        "README.md:18 (lead) JDK 17 or newer for Gradle 9.4.1 / AGP 9.2.1",
+        "android/armsx3-ui/gradle/gradle-daemon-jvm.properties:12 toolchainVersion=21"
+      ],
+      "observed_on_host": "JAVA_HOME=/usr/lib/jvm/java-21-openjdk; java -version -> openjdk version \"21.0.13\""
+    },
+    "gradle": {
+      "version": "9.4.1",
+      "wrapper_sha256": "2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb",
+      "source": [
+        "android/armsx3-ui/gradle/wrapper/gradle-wrapper.properties:4 distributionSha256Sum=2ab2958f...",
+        "android/armsx3-ui/gradle/wrapper/gradle-wrapper.properties:5 distributionUrl=https://services.gradle.org/distributions/gradle-9.4.1-bin.zip"
+      ],
+      "scope": "app Gradle wrapper at base 5500d41 and in the lead worktree (pre-shell integration); see referenced_app_toolchain for the shell branch pin"
+    },
+    "agp": {
+      "version": "9.2.1",
+      "source": [
+        "android/armsx3-ui/gradle/libs.versions.toml:5 agp = \"9.2.1\"",
+        "android/armsx3-ui/gradle/libs.versions.toml:54 android-application plugin version.ref = \"agp\""
+      ],
+      "scope": "app Gradle config at base 5500d41 and in the lead worktree; see referenced_app_toolchain"
+    },
+    "app_config_at_base_and_lead": {
+      "compile_sdk": 37,
+      "min_sdk_default": 33,
+      "target_sdk": 37,
+      "version_code": 132,
+      "version_name": "1.9.5",
+      "jni_glue_cmake": "3.30.5",
+      "source": [
+        "android/armsx3-ui/app/build.gradle.kts:28 compileSdk = 37",
+        "android/armsx3-ui/app/build.gradle.kts:35 minSdk = property armsx3.minSdk ?: 33",
+        "android/armsx3-ui/app/build.gradle.kts:36 targetSdk = 37",
+        "android/armsx3-ui/app/build.gradle.kts:37-38 versionCode = 132, versionName = \"1.9.5\"",
+        "android/armsx3-ui/app/build.gradle.kts:124-126 externalNativeBuild.cmake version = \"3.30.5\""
+      ]
+    },
+    "variants": [
+      {
+        "name": "legacy",
+        "ndk": "29.0.14206865",
+        "android_api": 29,
+        "march": "armv8.1-a",
+        "apk_suffix": "legacy-armv8.1-sdk29",
+        "build_dir": "build-legacy",
+        "needs_dotprod": false,
+        "note": "fallback floor; util/simd.hpp uses SQRDMLAH (v8.1 RDMA) and util/asm.hpp uses LSE atomics (build-variants.sh:11-20 comment)"
+      },
+      {
+        "name": "a11",
+        "ndk": "29.0.14206865",
+        "android_api": 29,
+        "march": "armv8.2-a+dotprod+fp16",
+        "apk_suffix": "a11-armv8.2-sdk29",
+        "build_dir": "build-a11",
+        "needs_dotprod": true
+      },
+      {
+        "name": "a13",
+        "ndk": "29.0.14206865",
+        "android_api": 33,
+        "march": "armv8.2-a+dotprod+fp16",
+        "apk_suffix": "a13-armv8.2-sdk33",
+        "build_dir": "build-a13",
+        "needs_dotprod": true,
+        "note": "standard API 33 build matching configure.sh default API"
+      },
+      {
+        "name": "a15",
+        "ndk": "29.0.14206865",
+        "android_api": 35,
+        "march": "armv8.2-a+dotprod+fp16",
+        "apk_suffix": "a15-armv8.2-sdk35",
+        "build_dir": "build-a15",
+        "needs_dotprod": true
+      }
+    ],
+    "variants_source": [
+      "android/build-variants.sh:96-99 VARIANT_legacy/a11/a13/a15 (base; lead build-variants.sh:106-109)",
+      "android/build-variants.sh:101 VARIANTS=\"${VARIANTS:-${*:-legacy a11 a13 a15}}\" (base; lead :111)",
+      "android/build-variants.sh:149-150 build_dir=\"$ROOT/build-$name\" (base; lead :170)",
+      "android/build-variants.sh:222-231 gradle assembleGithubRelease + APK copy (base; lead :247-256)"
+    ],
+    "ci": {
+      "workflow": ".github/workflows/armsx3.yml (job android, lines 28-148)",
+      "ndk_version": "29.0.14206865",
+      "cmake_version": "3.30.5",
+      "android_api": 33,
+      "arm_march": "armv8.2-a+dotprod+fp16",
+      "java": "17",
+      "ccache": "4.14.3 (sha256 e4583fd653b794a480b9915358679a75cdd7a7010dd865eaf4cbdc61e665a3f0)",
+      "submodules": "recursive (.github/workflows/armsx3.yml:49) -- note: CI checks out all 32 submodules, including the 8 not-needed-on-android ones",
+      "source": [
+        ".github/workflows/armsx3.yml:34 NDK_VERSION; :35 CMAKE_VERSION; :38 ANDROID_API; :39 ARM_MARCH",
+        ".github/workflows/armsx3.yml:51-54 java 17",
+        ".github/workflows/armsx3.yml:88-96 fetch librashader header at pin from ios/scripts/build-librashader-ios.sh",
+        ".github/workflows/armsx3.yml:98-105 fetch libadrenotools at pin 8fae8ce...",
+        ".github/workflows/armsx3.yml:107-108 configure: bash android/stamp-git-version.sh && bash android/configure.sh -DARMSX3_ARM_MARCH=$ARM_MARCH",
+        ".github/workflows/armsx3.yml:112-115 ninja -C build-android android/libarmsx3-core.so",
+        ".github/workflows/armsx3.yml:124-129 llvm-strip (linux-x86_64) to android/armsx3-ui/app/src/main/jniLibs/arm64-v8a/libarmsx3-core.so",
+        ".github/workflows/armsx3.yml:133-138 ./gradlew :app:assembleGithubRelease -Parmsx3.minSdk=$ANDROID_API"
+      ]
+    },
+    "host_tools": {
+      "configure_and_build": ["git", "bash", "python3 (android/CMakeLists.txt:116 find_package(Python3 REQUIRED COMPONENTS Interpreter))", "ninja (bundled in SDK cmake; also /usr/bin/ninja observed)"],
+      "ffmpeg_build_script": ["curl", "shasum (build-ffmpeg.sh:46)", "tar", "make"],
+      "play_aab_script": ["unzip (android/build-play-aab.sh:128,187)", "keytool/keystore.properties upload key"],
+      "manifests_scripts": ["jq (tested with jq-1.8.2)", "bash"],
+      "observed_on_host": "python3 3.14.8, shasum, unzip, jq, git 2.56.0, java 21.0.13 present"
+    }
+  },
+  "referenced_app_toolchain": {
+    "scope": "app/Gradle shell only; NOT part of the arm64 core configure/build",
+    "source_branch": "tower/ps3apk/shell (commits 6040ff8, 577b336)",
+    "worktree": "/home/vgpnk/Projects/ps3apk/.tower/worktrees/shell",
+    "compile_sdk": 36,
+    "target_sdk": 36,
+    "min_sdk": 29,
+    "ndk_version": "29.0.14206865",
+    "agp": "9.5.3",
+    "gradle": "9.9.4",
+    "jni_glue_cmake": "3.22.1",
+    "apk_build_task": ":app:assembleRelease",
+    "application_id": "com.armsx3",
+    "license_assets": [
+      "android/armsx3-ui/app/src/main/assets/licenses/GPL-2.0.txt",
+      "android/armsx3-ui/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt"
+    ],
+    "license_assets_note": "open_source_licenses.json was removed on the shell branch; assets/licenses/ now holds GPL-2.0.txt and THIRD_PARTY_NOTICES.txt (pending parent integration of w2 audit results).",
+    "evidence": [
+      "shell:android/armsx3-ui/app/build.gradle.kts:14 compileSdk = 36",
+      "shell:android/armsx3-ui/app/build.gradle.kts:15 ndkVersion = \"29.0.14206865\"",
+      "shell:android/armsx3-ui/app/build.gradle.kts:19 minSdk = 29; :20 targetSdk = 36",
+      "shell:android/armsx3-ui/app/build.gradle.kts:44-48 externalNativeBuild.cmake version = \"3.22.1\"",
+      "shell:android/armsx3-ui/app/build.gradle.kts:21-22 versionCode = 1, versionName = \"0.1-shell\" (shell placeholder)",
+      "shell:android/armsx3-ui/build.gradle.kts:4 AGP 9.5.3",
+      "shell:android/armsx3-ui/gradle/wrapper/gradle-wrapper.properties:3 gradle-9.9.4-bin.zip",
+      "shell:android/armsx3-ui/app/src/main/cpp/CMakeLists.txt:1 cmake_minimum_required(VERSION 3.22.1)",
+      "shell:README.md:41 ./gradlew :app:assembleRelease",
+      "shell:android/armsx3-ui/app/src/main/assets/licenses/{GPL-2.0.txt,THIRD_PARTY_NOTICES.txt}"
+    ],
+    "notes": [
+      "Core-side toolchain stays NDK 29.0.14206865 / CMake 3.30.5 / API 33 default + variants 29/33/35 per android/configure.sh and android/build-variants.sh.",
+      "The shell branch has no product flavors and uses applicationId com.armsx3; android/build-play-aab.sh's com.armsx3.play check (base/lead script) and :app:bundlePlayRelease require parent integration.",
+      "License assets on the shell branch are assets/licenses/GPL-2.0.txt and THIRD_PARTY_NOTICES.txt (open_source_licenses.json removed; pending w2 audit integration)."
+    ]
+  },
+  "submodules": [
+    {
+      "name": "3rdparty/7zip/7zip",
+      "path": "3rdparty/7zip/7zip",
+      "url_gitmodules": "../../ip7z/7zip.git",
+      "url_resolved": "https://github.com/ip7z/7zip.git",
+      "pinned_commit": "f9d78aff31a5f2521ae7ddbdc97c4a8855808959",
+      "classification": "not-needed-on-android",
+      "core_required": false,
+      "features": ["archive"],
+      "role": "7-Zip C SDK (desktop archive support)",
+      "on_android": "skipped: 3rdparty/7zip/CMakeLists.txt compiles 7zip/C only when WIN32 OR APPLE; else creates an INTERFACE target. 3rdparty::7zip is referenced only by the desktop Qt frontend.",
+      "license": {
+        "spdx": "UNKNOWN",
+        "verified_from": "submodule uninitialized in core-w1; verification: git submodule update --init -- 3rdparty/7zip/7zip && sed -n '1,40p' 3rdparty/7zip/7zip/DOC/License.txt",
+        "notes": "upstream 7-Zip is commonly LGPL-2.1-or-later plus unRAR restriction; not verified here. Not compiled or linked on Android."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:59 add_subdirectory(7zip EXCLUDE_FROM_ALL)",
+        "3rdparty/7zip/CMakeLists.txt:2 if(WIN32 OR APPLE); :70-72 else() add_library(3rdparty_7zip INTERFACE)",
+        "rpcs3/rpcs3qt/CMakeLists.txt:234 only consumer of 3rdparty::7zip",
+        "rpcs3/CMakeLists.txt:14-18 BUILD_DESKTOP_FRONTEND forced OFF on ANDROID/IOS; :49-50 rpcs3qt only when BUILD_DESKTOP_FRONTEND"
+      ]
+    },
+    {
+      "name": "3rdparty/FAudio",
+      "path": "3rdparty/FAudio",
+      "url_gitmodules": "../../FNA-XNA/FAudio.git",
+      "url_resolved": "https://github.com/FNA-XNA/FAudio.git",
+      "pinned_commit": "c54eb8f1223fe3b89e46ce929dbc3fd1a0601029",
+      "classification": "not-needed-on-android",
+      "core_required": false,
+      "features": ["audio"],
+      "role": "FAudio XAudio2-compatible audio backend (SDL3-based, desktop)",
+      "on_android": "skipped: android/configure.sh:52 (base) passes -DUSE_FAUDIO=OFF; 3rdparty/CMakeLists.txt:314 guards add_subdirectory(FAudio) with if(USE_FAUDIO), and the block also requires SDL3 >= 3.2.0.",
+      "license": {
+        "spdx": "UNKNOWN",
+        "verified_from": "submodule uninitialized in core-w1; verification: git submodule update --init -- 3rdparty/FAudio && sed -n '1,40p' 3rdparty/FAudio/LICENSE*",
+        "notes": "upstream FNA-XNA/FAudio is expected Zlib; unverified. Not compiled or linked on Android."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:314 if(USE_FAUDIO)",
+        "3rdparty/CMakeLists.txt:333-335 add_subdirectory(FAudio EXCLUDE_FROM_ALL)",
+        "android/configure.sh:52 -DUSE_FAUDIO=OFF (base; lead configure.sh:75)",
+        "rpcs3/Emu/CMakeLists.txt:184-193 USE_FAUDIO sources and 3rdparty::faudio link"
+      ]
+    },
+    {
+      "name": "3rdparty/GPUOpen/VulkanMemoryAllocator",
+      "path": "3rdparty/GPUOpen/VulkanMemoryAllocator",
+      "url_gitmodules": "../../GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git",
+      "url_resolved": "https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator.git",
+      "pinned_commit": "0f1a757da579831283413295cc7f3b47eb521c77",
+      "classification": "required-build",
+      "core_required": true,
+      "features": ["vulkan", "memory-allocation"],
+      "role": "Vulkan Memory Allocator header-only library (vk_mem_alloc.h)",
+      "on_android": "header-only include directory GPUOpen/VulkanMemoryAllocator/include consumed while compiling rpcs3_emu Vulkan sources; no add_subdirectory. USE_SYSTEM_VULKAN_MEMORY_ALLOCATOR=OFF pinned in lead configure.sh:69; default OFF in 3rdparty/CMakeLists.txt:81.",
+      "license": {
+        "spdx": "MIT",
+        "verified_from": "lead worktree core at pinned commit 0f1a757d...: 3rdparty/GPUOpen/VulkanMemoryAllocator/LICENSE.txt (Copyright (c) 2017-2026 Advanced Micro Devices, Inc.; MIT permission text)",
+        "notes": "submodule uninitialized in core-w1; verify with git submodule update --init -- 3rdparty/GPUOpen/VulkanMemoryAllocator"
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:77-84 USE_SYSTEM_VULKAN_MEMORY_ALLOCATOR guard; :82 target_include_directories(... GPUOpen/VulkanMemoryAllocator/include)",
+        "rpcs3/Emu/RSX/VK/vkutils/memory.h:12 #include <vk_mem_alloc.h>",
+        "rpcs3/Emu/RSX/VK/VKMemAlloc.cpp:63 #include <vk_mem_alloc.h>",
+        "rpcs3/Emu/RSX/VK/VKFrameGen.cpp:16 #include <vk_mem_alloc.h>",
+        "rpcs3/Emu/CMakeLists.txt:816 links 3rdparty::vulkanmemoryallocator",
+        "android/configure.sh:69 (lead) -DUSE_SYSTEM_VULKAN_MEMORY_ALLOCATOR=OFF"
+      ]
+    },
+    {
+      "name": "3rdparty/OpenAL/openal-soft",
+      "path": "3rdparty/OpenAL/openal-soft",
+      "url_gitmodules": "../../kcat/openal-soft.git",
+      "url_resolved": "https://github.com/kcat/openal-soft.git",
+      "pinned_commit": "b2c48f7718ef3fcf67921a8b6534c4914e328970",
+      "classification": "required-build",
+      "core_required": true,
+      "features": ["audio", "headers-only"],
+      "role": "OpenAL Soft; on Android only include/AL headers (alc.h) are needed for ALC types in cellMic.h declarations",
+      "on_android": "headers only: 3rdparty/CMakeLists.txt:299-310 does NOT add_subdirectory(OpenAL); it defines 3rdparty_openal INTERFACE with WITHOUT_OPENAL=1 and include dir 3rdparty/OpenAL/openal-soft/include/AL. Every OpenAL call in cellMic.cpp is guarded by WITHOUT_OPENAL; nothing links OpenAL.",
+      "license": {
+        "spdx": "Unlicense (headers) / LGPL-2.0 (library, not linked on Android)",
+        "verified_from": "lead worktree core at pinned commit b2c48f77...: 3rdparty/OpenAL/openal-soft/include/AL/alc.h header declares 'This is free and unencumbered software released into the public domain' (Unlicense); 3rdparty/OpenAL/openal-soft/COPYING is GNU Library General Public License Version 2",
+        "notes": "Android build only compiles/include the Unlicense headers; the LGPL-2.0 library objects are not built or linked."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:298-310 Android branch: WITHOUT_OPENAL=1 + include dir OpenAL/openal-soft/include/AL; :299 if(NOT ANDROID) add_subdirectory(OpenAL)",
+        "rpcs3/Emu/Cell/Modules/cellMic.h:7 #include \"alc.h\"; :346,364 ALCdevice/ALCenum declarations",
+        "rpcs3/Emu/Cell/Modules/cellMic.cpp:93-100,834 WITHOUT_OPENAL guards",
+        "rpcs3/Emu/CMakeLists.txt:808 links 3rdparty::openal (on Android: headers-only interface, no library)"
+      ]
+    },
+    {
+      "name": "3rdparty/SoundTouch/soundtouch",
+      "path": "3rdparty/SoundTouch/soundtouch",
+      "url_gitmodules": "../../RPCS3/soundtouch.git",
+      "url_resolved": "https://github.com/RPCS3/soundtouch.git",
+      "pinned_commit": "a0fba77b6f9cfbdb71f8bbec58b6ac4e5e3b1097",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["audio", "time-stretch"],
+      "role": "SoundTouch audio time-stretch/pitch library (static archive)",
+      "on_android": "compiled: 3rdparty/SoundTouch/CMakeLists.txt lists soundtouch/source/SoundTouch/*.cpp; linked into rpcs3_emu as 3rdparty::soundtouch.",
+      "license": {
+        "spdx": "LGPL-2.1-or-later",
+        "verified_from": "lead worktree core at pinned commit a0fba77b...: 3rdparty/SoundTouch/soundtouch/COPYING.TXT (LGPL 2.1) and include/SoundTouch.h:51-52 'version 2.1 of the License, or (at your option) any later version'",
+        "notes": "app license JSON lists LGPL-2.1; source header grants or-later."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:201 add_subdirectory(SoundTouch EXCLUDE_FROM_ALL)",
+        "3rdparty/SoundTouch/CMakeLists.txt:1-13 add_library(soundtouch STATIC ... soundtouch/source/SoundTouch/*.cpp)",
+        "rpcs3/Emu/CMakeLists.txt:811 links 3rdparty::soundtouch"
+      ]
+    },
+    {
+      "name": "asmjit",
+      "path": "3rdparty/asmjit/asmjit",
+      "url_gitmodules": "../../asmjit/asmjit.git",
+      "url_resolved": "https://github.com/asmjit/asmjit.git",
+      "pinned_commit": "416f7356967c1f66784dc1580fe157f9406d8bff",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["jit", "assembler"],
+      "role": "AsmJit assembler (JIT code emission)",
+      "on_android": "compiled: include(\"${ASMJIT_DIR}/CMakeLists.txt\") with ASMJIT_DIR=3rdparty/asmjit/asmjit; linked into rpcs3_emu.",
+      "license": {
+        "spdx": "Zlib",
+        "verified_from": "lead worktree core at pinned commit 416f7356...: 3rdparty/asmjit/asmjit/LICENSE.md (Zlib-style terms; Altered source versions clause)",
+        "notes": ""
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:273 add_subdirectory(asmjit EXCLUDE_FROM_ALL)",
+        "3rdparty/asmjit/CMakeLists.txt:7 set(ASMJIT_DIR .../asmjit); :9 include(\"${ASMJIT_DIR}/CMakeLists.txt\")",
+        "rpcs3/Emu/CMakeLists.txt:799 links 3rdparty::asmjit"
+      ]
+    },
+    {
+      "name": "3rdparty/cubeb/cubeb",
+      "path": "3rdparty/cubeb/cubeb",
+      "url_gitmodules": "../../mozilla/cubeb.git",
+      "url_resolved": "https://github.com/mozilla/cubeb.git",
+      "pinned_commit": "484857522c73318c06f18ba0a3e17525fa98c608",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["audio"],
+      "role": "cubeb cross-platform audio backend (static, with bundled Speex resampler)",
+      "on_android": "compiled: add_subdirectory(cubeb) when USE_SYSTEM_CUBEB=OFF (default OFF; lead configure.sh:68 pins OFF); linked into rpcs3_emu.",
+      "license": {
+        "spdx": "ISC (cubeb) + BSD-3-Clause (bundled Speex resampler)",
+        "verified_from": "lead worktree core at pinned commit 48485752...: 3rdparty/cubeb/cubeb/LICENSE (ISC-style permission text); app license JSON declares Speex resampler BSD-3-Clause from subprojects/speex/speex_resampler.h",
+        "notes": ""
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:184-192 add_subdirectory(cubeb EXCLUDE_FROM_ALL) when not USE_SYSTEM_CUBEB",
+        "3rdparty/cubeb/CMakeLists.txt:11 add_subdirectory(cubeb EXCLUDE_FROM_ALL)",
+        "rpcs3/Emu/CMakeLists.txt:809 links 3rdparty::cubeb",
+        "android/configure.sh:68 (lead) -DUSE_SYSTEM_CUBEB=OFF"
+      ]
+    },
+    {
+      "name": "3rdparty/curl",
+      "path": "3rdparty/curl/curl",
+      "url_gitmodules": "../../curl/curl.git",
+      "url_resolved": "https://github.com/curl/curl.git",
+      "pinned_commit": "3163ec065643ba20709f190111f42c3e1fe95273",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["network", "http"],
+      "role": "libcurl static HTTP(S) client (uses wolfSSL)",
+      "on_android": "compiled: USE_SYSTEM_CURL=OFF pinned (configure.sh:46 base; lead configure.sh:55) selects add_subdirectory(curl) with CURL_USE_WOLFSSL=ON; find_package(WolfSSL REQUIRED) resolves to the wolfssl target via buildfiles/cmake/FindWolfSSL.cmake; linked into rpcs3_emu as 3rdparty::libcurl.",
+      "license": {
+        "spdx": "curl",
+        "verified_from": "lead worktree core at pinned commit 3163ec06...: 3rdparty/curl/curl/COPYING (COPYRIGHT AND PERMISSION NOTICE, curl license)",
+        "notes": "MIT-like/ISC-like permissive; note not to imply endorsement."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:388 add_subdirectory(curl EXCLUDE_FROM_ALL)",
+        "3rdparty/curl/CMakeLists.txt:3 if(USE_SYSTEM_CURL); :14 find_package(WolfSSL REQUIRED); :29 add_subdirectory(curl EXCLUDE_FROM_ALL) in else branch",
+        "buildfiles/cmake/FindWolfSSL.cmake:1-3 sets WOLFSSL_LIBRARY wolfssl and WOLFSSL_INCLUDE_DIR ${CMAKE_SOURCE_DIR}/3rdparty/wolfssl",
+        "rpcs3/Emu/CMakeLists.txt:828 links 3rdparty::libcurl",
+        "android/configure.sh:46 (base; lead configure.sh:55) -DUSE_SYSTEM_CURL=OFF"
+      ]
+    },
+    {
+      "name": "3rdparty/discord-rpc/discord-rpc",
+      "path": "3rdparty/discord-rpc/discord-rpc",
+      "url_gitmodules": "../../Vestrel/discord-rpc",
+      "url_resolved": "https://github.com/Vestrel/discord-rpc",
+      "pinned_commit": "3dc2c326cb4dc5815c6069970c13154898f58d48",
+      "classification": "not-needed-on-android",
+      "core_required": false,
+      "features": ["discord", "desktop"],
+      "role": "Discord Rich Presence RPC client (desktop UI)",
+      "on_android": "skipped: 3rdparty/discord-rpc/CMakeLists.txt:5 requires USE_DISCORD_RPC AND (WIN32 OR Linux OR APPLE); configure.sh:51 (base; lead :74) passes -DUSE_DISCORD_RPC=OFF.",
+      "license": {
+        "spdx": "UNKNOWN",
+        "verified_from": "submodule uninitialized in core-w1; verification: git submodule update --init -- 3rdparty/discord-rpc/discord-rpc && sed -n '1,40p' 3rdparty/discord-rpc/discord-rpc/LICENSE",
+        "notes": "upstream Vestrel/discord-rpc is expected MIT; unverified. Not built on Android. (The proprietary Discord Social SDK is a separate app-side artifact, not this submodule.)"
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:182 add_subdirectory(discord-rpc)",
+        "3rdparty/discord-rpc/CMakeLists.txt:5 condition USE_DISCORD_RPC AND (WIN32 OR Linux OR APPLE); :11 add_subdirectory(discord-rpc)",
+        "android/configure.sh:51 (base; lead configure.sh:74) -DUSE_DISCORD_RPC=OFF"
+      ]
+    },
+    {
+      "name": "3rdparty/feralinteractive/feralinteractive",
+      "path": "3rdparty/feralinteractive/feralinteractive",
+      "url_gitmodules": "../../FeralInteractive/gamemode.git",
+      "url_resolved": "https://github.com/FeralInteractive/gamemode.git",
+      "pinned_commit": "c54d6d4243b0dd0afcb49f2c9836d432da171a2b",
+      "classification": "not-needed-on-android",
+      "core_required": false,
+      "features": ["gamemode", "desktop"],
+      "role": "Feral GameMode client (Linux desktop CPU/GPU governor hints)",
+      "on_android": "skipped: 3rdparty/feralinteractive/CMakeLists.txt:5 guards with if(CMAKE_SYSTEM MATCHES \"Linux\") (CMAKE_SYSTEM_NAME is Android); configure.sh passes -DUSE_GAMEMODE=OFF.",
+      "license": {
+        "spdx": "UNKNOWN",
+        "verified_from": "submodule uninitialized in core-w1; verification: git submodule update --init -- 3rdparty/feralinteractive/feralinteractive && sed -n '1,40p' 3rdparty/feralinteractive/feralinteractive/COPYING",
+        "notes": "upstream FeralInteractive/gamemode is expected BSD-2-Clause; unverified. Not built on Android."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:403 add_subdirectory(feralinteractive EXCLUDE_FROM_ALL)",
+        "3rdparty/feralinteractive/CMakeLists.txt:5-9 if(CMAKE_SYSTEM MATCHES \"Linux\") only",
+        "CMakeLists.txt:166-172 GameMode definition only under LINUX + USE_GAMEMODE",
+        "android/configure.sh:43 (base; lead configure.sh:50) -DUSE_GAMEMODE=OFF"
+      ]
+    },
+    {
+      "name": "rpcs3-ffmpeg",
+      "path": "3rdparty/ffmpeg",
+      "url_gitmodules": "../../RPCS3/ffmpeg-core.git",
+      "url_resolved": "https://github.com/RPCS3/ffmpeg-core.git",
+      "pinned_commit": "649d9d9353184a17ae78d9df4a6fbbe7456f0428",
+      "classification": "not-needed-on-android",
+      "core_required": false,
+      "features": ["media", "external-replaced"],
+      "role": "RPCS3 ffmpeg-core packaging/patches for desktop ffmpeg (vcpkg); replaced on Android by external FFmpeg 8.1.1 built via android/build-ffmpeg.sh",
+      "on_android": "skipped: 3rdparty/CMakeLists.txt:351 wraps the FFMPEG block in if(NOT ANDROID); root CMakeLists.txt:133-134 includes android/ffmpeg.cmake before add_subdirectory(3rdparty) to define 3rdparty_ffmpeg for the Android build.",
+      "license": {
+        "spdx": "UNKNOWN",
+        "verified_from": "submodule uninitialized in core-w1; verification: git submodule update --init -- 3rdparty/ffmpeg && sed -n '1,60p' 3rdparty/ffmpeg/copyright",
+        "notes": "patched FFmpeg recipe; not used on Android. External FFmpeg 8.1.1 license recorded under external_sources."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:351-370 if(NOT ANDROID) FFMPEG block; :363 add_subdirectory(ffmpeg EXCLUDE_FROM_ALL)",
+        "CMakeLists.txt:133-134 if(ANDROID) include(android/ffmpeg.cmake)",
+        "android/ffmpeg.cmake:22 set(FFMPEG_VERSION 8.1.1); :38-45 configure-time build via android/build-ffmpeg.sh"
+      ]
+    },
+    {
+      "name": "3rdparty/fusion/fusion",
+      "path": "3rdparty/fusion/fusion",
+      "url_gitmodules": "../../xioTechnologies/Fusion.git",
+      "url_resolved": "https://github.com/xioTechnologies/Fusion.git",
+      "pinned_commit": "015d68494274b479b5996bff2530ecbcfdc266f2",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["input", "imu", "ps-move"],
+      "role": "Fusion AHRS sensor-fusion solver (PS Move controller orientation)",
+      "on_android": "compiled: add_subdirectory(fusion) in 3rdparty/fusion/CMakeLists.txt; linked directly by android/CMakeLists.txt (armsx3-core links 3rdparty::fusion).",
+      "license": {
+        "spdx": "MIT",
+        "verified_from": "lead worktree core at pinned commit 015d6849...: 3rdparty/fusion/fusion/LICENSE.md (MIT License, Copyright (c) 2021 x-io Technologies)",
+        "notes": ""
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:400 add_subdirectory(fusion EXCLUDE_FROM_ALL)",
+        "3rdparty/fusion/CMakeLists.txt:4 add_subdirectory(fusion EXCLUDE_FROM_ALL)",
+        "android/CMakeLists.txt:234 (base; lead ~244) target_link_libraries(armsx3-core ... 3rdparty::fusion)",
+        "rpcs3/Input/ps_move_tracker.cpp uses Fusion (input source built by android/CMakeLists.txt)"
+      ]
+    },
+    {
+      "name": "3rdparty/glslang",
+      "path": "3rdparty/glslang/glslang",
+      "url_gitmodules": "../../KhronosGroup/glslang.git",
+      "url_resolved": "https://github.com/KhronosGroup/glslang.git",
+      "pinned_commit": "f0bd0257c308b9a26562c1a30c4748a0219cc951",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["shader", "opengl-es"],
+      "role": "glslang GLSL-to-SPIR-V compiler (used by the Android OpenGL ES renderer shader path)",
+      "on_android": "compiled: USE_SYSTEM_GLSLANG=OFF (default OFF; lead configure.sh:61 pins OFF) -> add_subdirectory(glslang); linked into rpcs3_emu.",
+      "license": {
+        "spdx": "BSD-3-Clause and others (multi-license: 3-Clause BSD, 2-Clause BSD, MIT, Apache-2.0)",
+        "verified_from": "lead worktree core at pinned commit f0bd0257...: 3rdparty/glslang/glslang/LICENSE.txt",
+        "notes": "app license JSON lists 'BSD-3-Clause and others'."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:135 add_subdirectory(glslang EXCLUDE_FROM_ALL)",
+        "3rdparty/glslang/CMakeLists.txt:3 if(USE_SYSTEM_GLSLANG); :20 add_subdirectory(glslang)",
+        "rpcs3/Emu/CMakeLists.txt:819 links 3rdparty::glslang",
+        "rpcs3/Emu/CMakeLists.txt:692-702 Android adds RSX/GL/OpenGL_ES.cpp + GLSLES.cpp",
+        "android/configure.sh:61 (lead) -DUSE_SYSTEM_GLSLANG=OFF"
+      ]
+    },
+    {
+      "name": "3rdparty/hidapi",
+      "path": "3rdparty/hidapi/hidapi",
+      "url_gitmodules": "../../libusb/hidapi.git",
+      "url_resolved": "https://github.com/libusb/hidapi.git",
+      "pinned_commit": "d6b2a974608dec3b76fb1e36c189f22b9cf3650c",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["input", "pad", "hid"],
+      "role": "HIDAPI (hidapi::libusb backend on Android) for DS3/DS4/DualSense/Skateboard HID pad handlers",
+      "on_android": "compiled: USE_SYSTEM_HIDAPI=OFF (default OFF; lead configure.sh:67 pins OFF) -> add_subdirectory(hidapi EXCLUDE_FROM_ALL), Android branch links hidapi::libusb; armsx3-core also compiles hid_pad_handler.cpp and links 3rdparty::hidapi.",
+      "license": {
+        "spdx": "BSD-3-Clause",
+        "verified_from": "lead worktree core at pinned commit d6b2a974...: 3rdparty/hidapi/hidapi/LICENSE-bsd.txt (tri-licensed upstream; app selects BSD)",
+        "notes": "HIDAPI offers BSD-3-Clause / GPLv3 / original; ARMSX3 uses BSD-3-Clause per LICENSE-bsd.txt and app license JSON."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:128 add_subdirectory(hidapi)",
+        "3rdparty/hidapi/CMakeLists.txt:2 if(USE_SYSTEM_HIDAPI); :17 add_subdirectory(hidapi EXCLUDE_FROM_ALL); :25 elseif(ANDROID) links hidapi::libusb",
+        "android/CMakeLists.txt:222-227 (base) include dirs; :237-238 links 3rdparty::hidapi and 3rdparty::libusb",
+        "rpcs3/Emu/CMakeLists.txt:806 links 3rdparty::libusb (hidapi linked by armsx3-core on Android)",
+        "android/configure.sh:67 (lead) -DUSE_SYSTEM_HIDAPI=OFF"
+      ]
+    },
+    {
+      "name": "3rdparty/libchdr",
+      "path": "3rdparty/libchdr",
+      "url_gitmodules": "https://github.com/rtissera/libchdr.git",
+      "url_resolved": "https://github.com/rtissera/libchdr.git",
+      "pinned_commit": "607694ca0812edfc9cc2030c64634fc2393668de",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["disc", "chd"],
+      "role": "libchdr CHD disc-image decoder (compiled from its sources directly, over the system zlib and bundled zstd; LZMA SDK public-domain decoder included)",
+      "on_android": "compiled: 3rdparty/CMakeLists.txt compiles ${LIBCHDR_DIR}/src/*.c and deps/lzma-26.02/src/LzmaDec.c with CHDR_SYSTEM_ZLIB/CHDR_SYSTEM_ZSTD; arm64 also compiles deps/lzma-26.02/Asm/arm64/LzmaDecOpt.S via enable_language(ASM).",
+      "license": {
+        "spdx": "BSD-3-Clause (libchdr) + Public domain (LZMA SDK, deps/lzma-26.02) + MIT (miniz, declared by app license JSON)",
+        "verified_from": "lead worktree core at pinned commit 607694ca...: 3rdparty/libchdr/LICENSE.txt (BSD 3-Clause, Copyright Romain Tisserand); app license JSON lists LZMA SDK public domain (deps/lzma-26.02/LICENSE) and miniz MIT",
+        "notes": "CHDR_SYSTEM_ZLIB/CHDR_SYSTEM_ZSTD are set in 3rdparty/CMakeLists.txt:47; bundled zstd submodule is used for zstd, NDK system zlib for zlib."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:25-56 libchdr block; :29 add_library(3rdparty_chdr STATIC ... libchdr src + lzma); :47 CHDR_SYSTEM_ZLIB CHDR_SYSTEM_ZSTD; :52-56 arm64 ASM",
+        "rpcs3/Emu/CMakeLists.txt:827 links 3rdparty::chdr"
+      ]
+    },
+    {
+      "name": "3rdparty/libpng",
+      "path": "3rdparty/libpng/libpng",
+      "url_gitmodules": "../../glennrp/libpng.git",
+      "url_resolved": "https://github.com/glennrp/libpng.git",
+      "pinned_commit": "cd952f49f95bb27154ae77dbb103032d95f6e580",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["image", "png"],
+      "role": "libpng (static png_static) PNG decoding",
+      "on_android": "compiled: USE_SYSTEM_LIBPNG is OFF by default and pinned OFF in lead configure.sh:60 -> add_subdirectory(libpng EXCLUDE_FROM_ALL); linked into rpcs3_emu as 3rdparty::libpng.",
+      "license": {
+        "spdx": "libpng-2.0",
+        "verified_from": "lead worktree core at pinned commit cd952f49...: 3rdparty/libpng/libpng/LICENSE (PNG Reference Library License version 2)",
+        "notes": ""
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:65 add_subdirectory(libpng EXCLUDE_FROM_ALL)",
+        "3rdparty/libpng/CMakeLists.txt:3 if(NOT USE_SYSTEM_LIBPNG); :8 add_subdirectory(libpng EXCLUDE_FROM_ALL)",
+        "rpcs3/Emu/CMakeLists.txt:822 links 3rdparty::libpng",
+        "android/configure.sh:60 (lead) -DUSE_SYSTEM_LIBPNG=OFF"
+      ]
+    },
+    {
+      "name": "3rdparty/libsdl-org/SDL",
+      "path": "3rdparty/libsdl-org/SDL",
+      "url_gitmodules": "../../libsdl-org/SDL.git",
+      "url_resolved": "https://github.com/libsdl-org/SDL.git",
+      "pinned_commit": "f87239e71e42da91ca317a12eefb82cfbf3393eb",
+      "classification": "not-needed-on-android",
+      "core_required": false,
+      "features": ["sdl", "desktop"],
+      "role": "SDL3 input/audio/window backend (desktop; also dependency of FAudio)",
+      "on_android": "skipped: android/configure.sh:41-42 (base; lead define 48-49) passes -DUSE_SDL=OFF -DUSE_SYSTEM_SDL=OFF; 3rdparty/CMakeLists.txt:276-296 keeps SDL3_TARGET as 3rdparty_dummy_lib and only add_subdirectory(libsdl-org) inside if(USE_SDL).",
+      "license": {
+        "spdx": "UNKNOWN",
+        "verified_from": "submodule uninitialized in core-w1; verification: git submodule update --init -- 3rdparty/libsdl-org/SDL && sed -n '1,40p' 3rdparty/libsdl-org/SDL/LICENSE.txt",
+        "notes": "upstream SDL3 is expected Zlib; unverified. Not built on Android."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:276 set(SDL3_TARGET 3rdparty_dummy_lib); :277 if(USE_SDL); :291 add_subdirectory(libsdl-org EXCLUDE_FROM_ALL)",
+        "3rdparty/libsdl-org/CMakeLists.txt:4 add_subdirectory(SDL EXCLUDE_FROM_ALL)",
+        "android/configure.sh:41-42 (base; lead configure.sh:48-49) -DUSE_SDL=OFF -DUSE_SYSTEM_SDL=OFF",
+        "rpcs3/Emu/CMakeLists.txt:801 links 3rdparty::sdl3 (dummy INTERFACE on Android)"
+      ]
+    },
+    {
+      "name": "3rdparty/libusb",
+      "path": "3rdparty/libusb/libusb",
+      "url_gitmodules": "../../libusb/libusb.git",
+      "url_resolved": "https://github.com/libusb/libusb.git",
+      "pinned_commit": "87a55632db62c9bdc58cd31d3ccfa673f1bb017f",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["input", "usb", "pad"],
+      "role": "libusb (static) USB pad handlers (DS3/DS4/DualSense/skateboard) and hidapi libusb backend",
+      "on_android": "compiled: USE_SYSTEM_LIBUSB=OFF (default OFF; lead configure.sh:54 pins OFF) -> add_subdirectory(libusb EXCLUDE_FROM_ALL); 3rdparty::libusb alias -> usb-1.0-static; linked by rpcs3_emu and armsx3-core.",
+      "license": {
+        "spdx": "LGPL-2.1-or-later",
+        "verified_from": "lead worktree core at pinned commit 87a55632...: 3rdparty/libusb/libusb/COPYING (LGPL 2.1) and libusb/libusb.h:11-13 'version 2.1 of the License, or (at your option) any later version'",
+        "notes": "static library linked into libarmsx3-core.so; LGPL obligations apply (see LICENSES.md)."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:105-123 else branch add_subdirectory(libusb EXCLUDE_FROM_ALL); :411-415 3rdparty::libusb alias -> usb-1.0-static",
+        "3rdparty/libusb/CMakeLists.txt:23 include(libusb.cmake)",
+        "rpcs3/Emu/CMakeLists.txt:806 links 3rdparty::libusb",
+        "android/CMakeLists.txt:224,238 (base) include dir + links 3rdparty::libusb",
+        "android/configure.sh:45 (base; lead configure.sh:54) -DUSE_SYSTEM_LIBUSB=OFF"
+      ]
+    },
+    {
+      "name": "3rdparty/llvm/llvm",
+      "path": "3rdparty/llvm/llvm",
+      "url_gitmodules": "../../llvm/llvm-project.git",
+      "url_resolved": "https://github.com/llvm/llvm-project.git",
+      "pinned_commit": "5b10d2d74929eae78912771222c9855af97496f4",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["llvm", "jit", "spu-recompiler"],
+      "role": "LLVM (release/23.x, in-tree static build, AArch64 target) used by the SPU/PPU LLVM recompilers",
+      "on_android": "compiled: WITH_LLVM=ON, BUILD_LLVM=ON, STATIC_LINK_LLVM=ON (configure.sh:55-57 base; lead configure.sh:82-84) -> 3rdparty/llvm/CMakeLists.txt add_subdirectory(llvm/llvm ...), LLVM_TARGETS_TO_BUILD=AArch64, static; linked into rpcs3_emu.",
+      "license": {
+        "spdx": "Apache-2.0 WITH LLVM-exception",
+        "verified_from": "lead worktree core at pinned commit 5b10d2d7...: 3rdparty/llvm/llvm/llvm/LICENSE.TXT and 3rdparty/llvm/llvm/LICENSE.TXT ('The LLVM Project is under the Apache License v2.0 with LLVM Exceptions')",
+        "notes": "GPLv2 compatibility of Apache-2.0 is disputed (LLVM exception exists; legal review UNKNOWN). See LICENSES.md."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:382 add_subdirectory(llvm EXCLUDE_FROM_ALL)",
+        "3rdparty/llvm/CMakeLists.txt:6 BUILD_LLVM message; :8-14 Android AArch64 target; :49 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/llvm/llvm ...); :56 FATAL_ERROR if LLVM not found",
+        "rpcs3/Emu/CMakeLists.txt:798 links 3rdparty::llvm",
+        "android/configure.sh:55-57 (base; lead configure.sh:82-84) WITH_LLVM=ON BUILD_LLVM=ON STATIC_LINK_LLVM=ON",
+        "lead build-android/build.ninja generated with llvm_build targets (observed 2026-12-20)"
+      ]
+    },
+    {
+      "name": "3rdparty/mimalloc/mimalloc",
+      "path": "3rdparty/mimalloc/mimalloc",
+      "url_gitmodules": "../../microsoft/mimalloc.git",
+      "url_resolved": "https://github.com/microsoft/mimalloc.git",
+      "pinned_commit": "20b6189728baa066d555ab39982275c861b27994",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["memory", "allocator"],
+      "role": "mimalloc allocator (static.c compiled directly into armsx3-core as the core's operator new/delete allocator; does not replace malloc)",
+      "on_android": "compiled: android/CMakeLists.txt adds ${ARMSX3_MIMALLOC_DIR}/src/static.c to armsx3-core with MI_DEBUG=0 MI_SECURE=0 MI_DEFAULT_ALLOW_THP=1 MI_DEFAULT_ARENA_EAGER_COMMIT=1 and include dir; no add_subdirectory (there is no 3rdparty/mimalloc/CMakeLists.txt).",
+      "license": {
+        "spdx": "MIT",
+        "verified_from": "lead worktree core at pinned commit 20b61897...: 3rdparty/mimalloc/mimalloc/LICENSE (MIT License, Microsoft Corporation / Daan Leijen)",
+        "notes": ""
+      },
+      "evidence": [
+        "android/CMakeLists.txt:85-88 comment; :89-97 (base) ARMSX3_MIMALLOC_DIR, target_sources armsx3-core static.c, include dir",
+        "lead android/CMakeLists.txt target_sources(rpcs3_emu/armsx3-core) includes ${ARMSX3_MIMALLOC_DIR}/src/static.c (line numbers shifted while lead was editing)"
+      ]
+    },
+    {
+      "name": "3rdparty/miniupnp/miniupnp",
+      "path": "3rdparty/miniupnp/miniupnp",
+      "url_gitmodules": "../../miniupnp/miniupnp.git",
+      "url_resolved": "https://github.com/miniupnp/miniupnp.git",
+      "pinned_commit": "d66872e34d9ff83a07f8b71371b13419b2089953",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["network", "upnp", "np-rpcn"],
+      "role": "miniupnpc static library for UPnP port mapping (RPCN/NP and, when enabled, remote-play hosting)",
+      "on_android": "compiled: USE_SYSTEM_MINIUPNPC=OFF (default OFF; lead configure.sh:64 pins OFF) -> add_subdirectory(miniupnp/miniupnpc); linked into rpcs3_emu. Lead comment notes miniupnpc stays linked even with ARMSX3_ENABLE_REMOTE_PLAY=OFF because RPCN/NP UPnP uses it.",
+      "license": {
+        "spdx": "BSD-3-Clause",
+        "verified_from": "lead worktree core at pinned commit d66872e3...: 3rdparty/miniupnp/miniupnp/miniupnpc/LICENSE (BSD 3-Clause License, Copyright (c) 2005-2025 Thomas BERNARD)",
+        "notes": ""
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:391 add_subdirectory(miniupnp EXCLUDE_FROM_ALL)",
+        "3rdparty/miniupnp/CMakeLists.txt:1 if(USE_SYSTEM_MINIUPNPC); :17 add_subdirectory(miniupnp/miniupnpc EXCLUDE_FROM_ALL)",
+        "rpcs3/Emu/CMakeLists.txt:812 links 3rdparty::miniupnpc",
+        "android/configure.sh:64 (lead) -DUSE_SYSTEM_MINIUPNPC=OFF",
+        "lead android/CMakeLists.txt ARMSX3_ENABLE_REMOTE_PLAY=OFF block comment: 'miniupnpc stays linked: RPCN/NP UPnP uses it independently of remote play'"
+      ]
+    },
+    {
+      "name": "3rdparty/oboe/oboe",
+      "path": "3rdparty/oboe/oboe",
+      "url_gitmodules": "https://github.com/google/oboe.git",
+      "url_resolved": "https://github.com/google/oboe.git",
+      "pinned_commit": "0da326e4ef878eac0c032e11ea84ca0a6811aafd",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["audio", "android"],
+      "role": "Oboe Android audio backend (wraps AAudio/OpenSL ES, with device quirks)",
+      "on_android": "compiled: 3rdparty/CMakeLists.txt:195-198 add_subdirectory(oboe EXCLUDE_FROM_ALL) when ANDROID; OboeBackend.cpp/OboeCapture.cpp added in rpcs3/Emu/CMakeLists.txt:177-182; 3rdparty::oboe linked conditionally on ANDROID.",
+      "license": {
+        "spdx": "Apache-2.0",
+        "verified_from": "lead worktree core at pinned commit 0da326e4...: 3rdparty/oboe/oboe/LICENSE (Apache License 2.0); app license JSON lists Apache-2.0",
+        "notes": "GPLv2 compatibility of Apache-2.0 disputed; legal review UNKNOWN (see LICENSES.md)."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:194-198 if(ANDROID) add_subdirectory(oboe EXCLUDE_FROM_ALL)",
+        "3rdparty/oboe/CMakeLists.txt:7 add_subdirectory(oboe EXCLUDE_FROM_ALL)",
+        "rpcs3/Emu/CMakeLists.txt:177-182 Android Oboe sources; :810 $<$<BOOL:${ANDROID}>:3rdparty::oboe>",
+        "android/configure.sh:42 (base) -DUSE_SYSTEM_SDL=OFF and USE_SDL=OFF (no SDL alternative)"
+      ]
+    },
+    {
+      "name": "3rdparty/opencv/opencv",
+      "path": "3rdparty/opencv/opencv",
+      "url_gitmodules": "../../Megamouse/opencv_minimal.git",
+      "url_resolved": "https://github.com/Megamouse/opencv_minimal.git",
+      "pinned_commit": "6900a1265b8e1b0a19d7955b5bd6599a4a8b8576",
+      "classification": "not-needed-on-android",
+      "core_required": false,
+      "features": ["image", "camera", "ps-move"],
+      "role": "Minimal OpenCV (optional HAVE_OPENCV feature, e.g. PS Move tracker image processing)",
+      "on_android": "skipped: android/configure.sh:47 (base; lead :56) passes -DUSE_SYSTEM_OPENCV=OFF; 3rdparty/opencv/CMakeLists.txt:5-21 never add_subdirectory(opencv) (ON path only find_package system OpenCV; OFF path prints warning 'Building without OpenCV support'). HAVE_OPENCV is not defined, so #ifdef HAVE_OPENCV code in ps_move_tracker.cpp is compiled out.",
+      "license": {
+        "spdx": "UNKNOWN",
+        "verified_from": "submodule uninitialized in core-w1; verification: git submodule update --init -- 3rdparty/opencv/opencv && sed -n '1,40p' 3rdparty/opencv/opencv/LICENSE.txt",
+        "notes": "upstream OpenCV 4.x is Apache-2.0; Megamouse/opencv_minimal fork license unverified. Not built on Android."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:397 add_subdirectory(opencv EXCLUDE_FROM_ALL)",
+        "3rdparty/opencv/CMakeLists.txt:5 if(USE_SYSTEM_OPENCV); :9-18 find_package only; :20 message(WARNING \"RPCS3: Building without OpenCV support\")",
+        "android/configure.sh:47 (base; lead configure.sh:56) -DUSE_SYSTEM_OPENCV=OFF",
+        "rpcs3/Input/ps_move_tracker.cpp:8-12 #ifdef HAVE_OPENCV"
+      ]
+    },
+    {
+      "name": "3rdparty/protobuf/protobuf",
+      "path": "3rdparty/protobuf/protobuf",
+      "url_gitmodules": "../../protocolbuffers/protobuf.git",
+      "url_resolved": "https://github.com/protocolbuffers/protobuf.git",
+      "pinned_commit": "edaa823d8b36a8656d7b2b9241b7d0bfe50af878",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["network", "np-rpcn", "serialization"],
+      "role": "Protocol Buffers C++ runtime (protobuf 33.4 / libprotobuf 6.33.4) for NP2 RPCN structures",
+      "on_android": "compiled: USE_SYSTEM_PROTOBUF=OFF (default OFF; lead configure.sh:62 pins OFF) -> 3rdparty/protobuf/CMakeLists.txt:40 add_subdirectory(protobuf EXCLUDE_FROM_ALL); linked into rpcs3_emu. Lead adds a pinned FetchContent for Abseil before add_subdirectory (see expected_fetch[abseil-cpp]).",
+      "license": {
+        "spdx": "BSD-3-Clause (protobuf) + MIT (bundled utf8_range) + Apache-2.0 (Abseil dependency, fetched separately)",
+        "verified_from": "lead worktree core at pinned commit edaa823d...: 3rdparty/protobuf/protobuf/LICENSE (BSD 3-Clause, Copyright 2008 Google Inc.) and third_party/utf8_range/LICENSE (MIT); version: CMakeLists.txt:93 set(protobuf_VERSION_STRING \"6.33.4\"), version.json protoc_version 33.4",
+        "notes": "Abseil is NOT a submodule; see expected_fetch. Apache-2.0 compatibility legal review UNKNOWN."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:62 add_subdirectory(protobuf EXCLUDE_FROM_ALL)",
+        "3rdparty/protobuf/CMakeLists.txt:2 if (USE_SYSTEM_PROTOBUF); :26 (base) / :40 (lead) add_subdirectory(protobuf EXCLUDE_FROM_ALL)",
+        "lead 3rdparty/protobuf/CMakeLists.txt:26-38 FetchContent_Declare(absl ... GIT_TAG 76bb24329e8bf5f39704eb10d21b9a80befa7c81); offline -DFETCHCONTENT_SOURCE_DIR_ABSL=<checkout>",
+        "rpcs3/Emu/CMakeLists.txt:814 links 3rdparty::protobuf",
+        "android/configure.sh:62 (lead) -DUSE_SYSTEM_PROTOBUF=OFF"
+      ]
+    },
+    {
+      "name": "3rdparty/pugixml",
+      "path": "3rdparty/pugixml",
+      "url_gitmodules": "../../zeux/pugixml.git",
+      "url_resolved": "https://github.com/zeux/pugixml.git",
+      "pinned_commit": "c8033ce9d039e7f9d134877c363397b3cfe20816",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["xml", "storage"],
+      "role": "pugixml XML parser",
+      "on_android": "compiled: USE_SYSTEM_PUGIXML=OFF (default OFF; lead configure.sh:59 pins OFF) -> add_subdirectory(pugixml EXCLUDE_FROM_ALL); the submodule root is the CMake project root (path 3rdparty/pugixml).",
+      "license": {
+        "spdx": "MIT",
+        "verified_from": "lead worktree core at pinned commit c8033ce9...: 3rdparty/pugixml/LICENSE.md (MIT License, Copyright (c) 2006-2026 Arseny Kapoulkine)",
+        "notes": ""
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:68-75 if (USE_SYSTEM_PUGIXML) ... else add_subdirectory(pugixml EXCLUDE_FROM_ALL)",
+        "rpcs3/Emu/CMakeLists.txt:815 links 3rdparty::pugixml",
+        "android/configure.sh:59 (lead) -DUSE_SYSTEM_PUGIXML=OFF"
+      ]
+    },
+    {
+      "name": "3rdparty/rtmidi/rtmidi",
+      "path": "3rdparty/rtmidi/rtmidi",
+      "url_gitmodules": "../../thestk/rtmidi",
+      "url_resolved": "https://github.com/thestk/rtmidi",
+      "pinned_commit": "1e5b49925aa60065db52de44c366d446a902547b",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["audio", "midi", "input"],
+      "role": "RtMidi realtime MIDI I/O library",
+      "on_android": "compiled: USE_SYSTEM_RTMIDI=OFF (default OFF; lead configure.sh:65 pins OFF) -> add_subdirectory(rtmidi EXCLUDE_FROM_ALL); linked into rpcs3_emu.",
+      "license": {
+        "spdx": "MIT",
+        "verified_from": "lead worktree core at pinned commit 1e5b4992...: 3rdparty/rtmidi/rtmidi/LICENSE (MIT-style, Copyright (c) 2003-2023 Gary P. Scavone)",
+        "notes": ""
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:394 add_subdirectory(rtmidi EXCLUDE_FROM_ALL)",
+        "3rdparty/rtmidi/CMakeLists.txt:1 if(USE_SYSTEM_RTMIDI); :11 add_subdirectory(rtmidi EXCLUDE_FROM_ALL)",
+        "rpcs3/Emu/CMakeLists.txt:823 links 3rdparty::rtmidi",
+        "android/configure.sh:65 (lead) -DUSE_SYSTEM_RTMIDI=OFF"
+      ]
+    },
+    {
+      "name": "3rdparty/spirv-cross/SPIRV-Cross",
+      "path": "3rdparty/spirv-cross/SPIRV-Cross",
+      "url_gitmodules": "../../KhronosGroup/SPIRV-Cross.git",
+      "url_resolved": "https://github.com/KhronosGroup/SPIRV-Cross.git",
+      "pinned_commit": "a0fba56c34a6700f1724bf9b751da5b488a3775c",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["shader", "opengl-es"],
+      "role": "SPIRV-Cross GLSL backend (spirv-cross-core + spirv-cross-glsl) wrapped by 3rdparty_spirv_cross; Android-only in 3rdparty/CMakeLists.txt",
+      "on_android": "compiled: if(ANDROID) add_subdirectory(spirv-cross EXCLUDE_FROM_ALL) -> 3rdparty/spirv-cross/CMakeLists.txt add_subdirectory(SPIRV-Cross); builds spirv-cross-glsl/core with -fexceptions -frtti and wraps in 3rdparty_spirv_cross; linked into rpcs3_emu.",
+      "license": {
+        "spdx": "Apache-2.0",
+        "verified_from": "lead worktree core at pinned commit a0fba56c...: 3rdparty/spirv-cross/SPIRV-Cross/LICENSE (Apache License 2.0)",
+        "notes": "GPLv2 compatibility of Apache-2.0 disputed; legal review UNKNOWN (see LICENSES.md)."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:137-142 if(ANDROID) add_subdirectory(spirv-cross EXCLUDE_FROM_ALL)",
+        "3rdparty/spirv-cross/CMakeLists.txt:17 add_subdirectory(SPIRV-Cross EXCLUDE_FROM_ALL); :20-38 spirv_to_essl wrapper",
+        "rpcs3/Emu/CMakeLists.txt:820 links 3rdparty::spirv-cross",
+        "rpcs3/Emu/CMakeLists.txt:692-702 Android adds GLSLES.cpp"
+      ]
+    },
+    {
+      "name": "3rdparty/stblib/stb",
+      "path": "3rdparty/stblib/stb",
+      "url_gitmodules": "../../nothings/stb.git",
+      "url_resolved": "https://github.com/nothings/stb.git",
+      "pinned_commit": "013ac3beddff3dbffafd5177e7972067cd2b5083",
+      "classification": "required-build",
+      "core_required": true,
+      "features": ["image", "headers-only"],
+      "role": "stb single-header libraries (stb_image etc.)",
+      "on_android": "header-only include directory 3rdparty/stblib/stb added by 3rdparty/stblib/CMakeLists.txt; linked as INTERFACE target 3rdparty::stblib.",
+      "license": {
+        "spdx": "MIT or Unlicense",
+        "verified_from": "lead worktree core at pinned commit 013ac3be...: 3rdparty/stblib/stb/LICENSE ('available under 2 licenses -- choose whichever you prefer', MIT / Unlicense)",
+        "notes": ""
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:179 add_subdirectory(stblib)",
+        "3rdparty/stblib/CMakeLists.txt:1-2 add_library(3rdparty_stblib INTERFACE); target_include_directories(... stb)",
+        "rpcs3/Emu/CMakeLists.txt:803 links 3rdparty::stblib"
+      ]
+    },
+    {
+      "name": "3rdparty/wolfssl",
+      "path": "3rdparty/wolfssl/wolfssl",
+      "url_gitmodules": "../../wolfSSL/wolfssl.git",
+      "url_resolved": "https://github.com/wolfSSL/wolfssl.git",
+      "pinned_commit": "3c5eead44904df64e6a5a1f4ebdce377d35a849a",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["network", "tls", "crypto"],
+      "role": "wolfSSL TLS/crypto library used by libcurl and RPCN/NP networking",
+      "on_android": "compiled: USE_SYSTEM_WOLFSSL=OFF (default OFF; lead configure.sh:63 pins OFF) -> 3rdparty/wolfssl/CMakeLists.txt add_subdirectory(wolfssl EXCLUDE_FROM_ALL) with WOLFSSL_TLS13/SHA3/SHAKE256/... options; also required by 3rdparty/curl/CMakeLists.txt:14 find_package(WolfSSL REQUIRED) resolved via buildfiles/cmake/FindWolfSSL.cmake; linked into rpcs3_emu.",
+      "license": {
+        "spdx": "GPLv3 with LICENSING exception: when combined with software listed as Exception Software (includes RPCS3), licensee may elect GPLv2 instead of GPLv3; commercial license also offered by wolfSSL, Inc.",
+        "verified_from": "lead worktree core at pinned commit 3c5eead44904df64e6a5a1f4ebdce377d35a849a: 3rdparty/wolfssl/wolfssl/COPYING (GPLv3 text), 3rdparty/wolfssl/wolfssl/src/ssl.c:8-10 ('GNU General Public License ... either version 3 of the License, or (at your option) any later version'), and 3rdparty/wolfssl/wolfssl/LICENSING (verbatim: 'The wolfSSL, Inc. software (\"wolfSSL Software\") to which this text is appended is made available under the GNU General Public License version 3 (\"GPLv3\") with the following exception: When this wolfSSL Software is combined with the software listed below (\"Exception Software\"), licensee may elect to license this wolfSSL Software under the GNU General Public License version 2 (\"GPLv2\") instead of GPLv3.'; Exception Software list at line 22 includes 'RPCS3'; commercial license available)",
+        "notes": "Documented GPLv2 election basis: ARMSX3 declares itself as RPCS3-derived (README.md:79 'Based on RPCS3, https://github.com/RPCS3/rpcs3'; lead README.md:114), and RPCS3 is listed in Exception Software at 3rdparty/wolfssl/wolfssl/LICENSING:22. Residual risk (explicit legal review, not an established conflict): scope of the derived-work claim and whether the exception covers ARMSX3 in all jurisdictions. No commercial wolfSSL license has been obtained. Old app metadata declaring 'GPL-3.0-or-later' (android/tools/gen_open_source_licenses.py:159-160) is wrong/incomplete; the shell branch deleted open_source_licenses.json and the parent will include wolfSSL's text and the exception in the final NOTICE. Submodule is uninitialized in core-w1; verify in this worktree with git submodule update --init -- 3rdparty/wolfssl/wolfssl then read COPYING/LICENSING and src/ssl.c header."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:385 add_subdirectory(wolfssl EXCLUDE_FROM_ALL); :436 alias 3rdparty::wolfssl -> wolfssl",
+        "3rdparty/wolfssl/CMakeLists.txt:1 if(USE_SYSTEM_WOLFSSL); :22 add_subdirectory(wolfssl EXCLUDE_FROM_ALL)",
+        "3rdparty/curl/CMakeLists.txt:14 find_package(WolfSSL REQUIRED); buildfiles/cmake/FindWolfSSL.cmake:1-3",
+        "rpcs3/Emu/CMakeLists.txt:807 links 3rdparty::wolfssl",
+        "android/configure.sh:63 (lead) -DUSE_SYSTEM_WOLFSSL=OFF",
+        "README.md:79 (base; lead README.md:114) 'Based on RPCS3, https://github.com/RPCS3/rpcs3' (documented basis for the RPCS3 Exception Software election)",
+        "3rdparty/wolfssl/wolfssl/LICENSING:1-25 (verified in lead checkout at pinned commit): GPLv3 with exception allowing GPLv2 when combined with Exception Software; :22 lists RPCS3; commercial license offered",
+        "android/tools/gen_open_source_licenses.py:75 reads 3rdparty/wolfssl/wolfssl/COPYING for 'gpl-3.0'; :159-160 declares wolfSSL 'GPL-3.0-or-later' (old app metadata; wrong/incomplete per parent ruling; shell branch removed this JSON)"
+      ]
+    },
+    {
+      "name": "3rdparty/yaml-cpp",
+      "path": "3rdparty/yaml-cpp/yaml-cpp",
+      "url_gitmodules": "../../RPCS3/yaml-cpp.git",
+      "url_resolved": "https://github.com/RPCS3/yaml-cpp.git",
+      "pinned_commit": "51a5d623e3fde1f58829a56ba910f1cb33596222",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["config", "serialization"],
+      "role": "yaml-cpp YAML parser (config.yml, patch files)",
+      "on_android": "compiled: add_subdirectory(yaml-cpp EXCLUDE_FROM_ALL) in 3rdparty/yaml-cpp/CMakeLists.txt; linked into rpcs3_emu and include dir added to armsx3-core (Utilities/bin_patch.h -> util/yaml.hpp).",
+      "license": {
+        "spdx": "MIT",
+        "verified_from": "lead worktree core at pinned commit 51a5d623...: 3rdparty/yaml-cpp/yaml-cpp/LICENSE (MIT, Copyright (c) 2008-2015 Jesse Beder)",
+        "notes": ""
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:145 add_subdirectory(yaml-cpp)",
+        "3rdparty/yaml-cpp/CMakeLists.txt:14 add_subdirectory(yaml-cpp EXCLUDE_FROM_ALL)",
+        "rpcs3/Emu/CMakeLists.txt:824 links 3rdparty::yaml-cpp",
+        "android/CMakeLists.txt:227 (base; lead ~237) include dir 3rdparty/yaml-cpp/yaml-cpp/include"
+      ]
+    },
+    {
+      "name": "3rdparty/zlib",
+      "path": "3rdparty/zlib/zlib",
+      "url_gitmodules": "../../madler/zlib",
+      "url_resolved": "https://github.com/madler/zlib",
+      "pinned_commit": "da607da739fa6047df13e66a2af6b8bec7c2a498",
+      "classification": "not-needed-on-android",
+      "core_required": false,
+      "features": ["compression"],
+      "role": "zlib compression (Android uses the NDK sysroot zlib instead of this submodule)",
+      "on_android": "skipped: android/configure.sh:49 (base; lead :58) pins -DUSE_SYSTEM_ZLIB=ON; 3rdparty/zlib/CMakeLists.txt:1-8 uses find_package(ZLIB) (buildfiles/cmake/FindZLIB.cmake:1-4 calls standard find_package when USE_SYSTEM_ZLIB is ON); NDK sysroot observed to contain zlib.h and libz.so for aarch64 android-33. Only needed if someone overrides USE_SYSTEM_ZLIB=OFF.",
+      "license": {
+        "spdx": "UNKNOWN (submodule uninitialized) / Zlib (NDK sysroot zlib used instead)",
+        "verified_from": "NDK sysroot header /home/vgpnk/Android/Sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/zlib.h:1-4 (Copyright (C) 1995-2023 Jean-loup Gailly and Mark Adler, zlib license text); submodule verification: git submodule update --init -- 3rdparty/zlib/zlib && sed -n '1,40p' 3rdparty/zlib/zlib/LICENSE",
+        "notes": "The submodule is not built or linked with the pinned configure options."
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:20 add_subdirectory(zlib EXCLUDE_FROM_ALL)",
+        "3rdparty/zlib/CMakeLists.txt:1-8 if(USE_SYSTEM_ZLIB) find_package(ZLIB QUIET REQUIRED) ... else add_subdirectory(zlib)",
+        "buildfiles/cmake/FindZLIB.cmake:1-4 USE_SYSTEM_ZLIB -> standard find_package(ZLIB)",
+        "android/configure.sh:49 (base; lead configure.sh:58) -DUSE_SYSTEM_ZLIB=ON"
+      ]
+    },
+    {
+      "name": "3rdparty/zstd/zstd",
+      "path": "3rdparty/zstd/zstd",
+      "url_gitmodules": "../../facebook/zstd",
+      "url_resolved": "https://github.com/facebook/zstd",
+      "pinned_commit": "f8745da6ff1ad1e7bab384bd1f9d742439278e99",
+      "classification": "required-configure",
+      "core_required": true,
+      "features": ["compression", "disc"],
+      "role": "Zstandard compression (static libzstd_static; also linked by libchdr)",
+      "on_android": "compiled: USE_SYSTEM_ZSTD is OFF by default and pinned OFF in lead configure.sh:66 -> add_subdirectory(zstd/build/cmake EXCLUDE_FROM_ALL); linked into rpcs3_emu and 3rdparty_chdr.",
+      "license": {
+        "spdx": "BSD-3-Clause",
+        "verified_from": "lead worktree core at pinned commit f8745da6...: 3rdparty/zstd/zstd/LICENSE (BSD License, Copyright (c) Meta Platforms, Inc. and affiliates)",
+        "notes": ""
+      },
+      "evidence": [
+        "3rdparty/CMakeLists.txt:23 add_subdirectory(zstd EXCLUDE_FROM_ALL); :47-48 3rdparty_chdr links 3rdparty_zstd",
+        "3rdparty/zstd/CMakeLists.txt:1 if(USE_SYSTEM_ZSTD); :13 add_subdirectory(zstd/build/cmake EXCLUDE_FROM_ALL)",
+        "rpcs3/Emu/CMakeLists.txt:826 links 3rdparty::zstd",
+        "android/configure.sh:66 (lead) -DUSE_SYSTEM_ZSTD=OFF"
+      ]
+    }
+  ],
+  "expected_fetch": [
+    {
+      "name": "abseil-cpp",
+      "version": "20250512.1 (LTS)",
+      "commit": "76bb24329e8bf5f39704eb10d21b9a80befa7c81",
+      "repo": "https://github.com/abseil/abseil-cpp.git",
+      "core_required": true,
+      "fetch_policy": "prefetch-cache",
+      "cache_path": "build-deps/abseil-cpp",
+      "observed_configure_deps_path": "build-android/_deps/absl-src",
+      "fetched_by": "FetchContent in 3rdparty/protobuf/CMakeLists.txt (lead edit) before add_subdirectory(protobuf); base 5500d41 relied on protobuf's own cmake/dependencies.cmake mutable tag 20250512.1",
+      "offline_override": "bash android/configure.sh -DFETCHCONTENT_SOURCE_DIR_ABSL=$PWD/build-deps/abseil-cpp",
+      "license": "Apache-2.0",
+      "role": "Abseil dependency of protobuf 33.4 / libprotobuf 6.33.4 (np2 protocol)",
+      "evidence": [
+        "lead 3rdparty/protobuf/CMakeLists.txt:26-38 comment + FetchContent_Declare(absl GIT_REPOSITORY https://github.com/abseil/abseil-cpp.git GIT_TAG 76bb24329e8bf5f39704eb10d21b9a80befa7c81) + ABSL_BUILD_TESTING=OFF + FetchContent_MakeAvailable(absl)",
+        "3rdparty/protobuf/protobuf/cmake/dependencies.cmake:15 set(abseil-cpp-version \"20250512.1\") (upstream fallback tag)",
+        "3rdparty/protobuf/protobuf/protobuf_deps.bzl:89 commit = \"76bb24329e8bf5f39704eb10d21b9a80befa7c81\"  # Abseil LTS 20250512.1",
+        "observed lead build: build-android/_deps/absl-src HEAD=76bb24329e8bf5f39704eb10d21b9a80befa7c81, git describe=20250512.1, LICENSE=Apache License 2.0; build-android/_deps contains only absl-build/absl-src/absl-subbuild"
+      ]
+    },
+    {
+      "name": "zerofg",
+      "version": "1.3.0",
+      "commit": "2d15f6e935aae056fabb57a8fde196475fb92a77",
+      "repo": "https://github.com/hy300leosquizz-ctrl/ZeroFG.git",
+      "core_required": false,
+      "fetch_policy": "fetchcontent-only-when-enabled",
+      "fetched_by": "FetchContent in android/CMakeLists.txt only inside if(ARMSX3_ENABLE_ZEROFG AND CMAKE_ANDROID_ARCH_ABI STREQUAL \"arm64-v8a\") (base android/CMakeLists.txt:157-185; lead default OFF and configure.sh:79 passes -DARMSX3_ENABLE_ZEROFG=OFF => not fetched)",
+      "offline_override": "-DARMSX3_ENABLE_ZEROFG=ON -DZEROFG_SOURCE_DIR=<local ZeroFG checkout>",
+      "license": "Apache-2.0 OR GPL-2.0-or-later (android/CMakeLists.txt comments and app license JSON: taken under GPL-2.0-or-later)",
+      "role": "optional frame generation engine (Vulkan 1.3) + portable presenter host kit",
+      "evidence": [
+        "android/CMakeLists.txt:148 (base) option(ARMSX3_ENABLE_ZEROFG ... ON); :157-185 FetchContent_Declare(zerofg ... GIT_TAG 2d15f6e935aae056fabb57a8fde196475fb92a77)",
+        "lead android/CMakeLists.txt: option(ARMSX3_ENABLE_ZEROFG ... OFF); lead android/configure.sh:79 -DARMSX3_ENABLE_ZEROFG=OFF",
+        "observed lead build: build-android/_deps has no zerofg entry; build.ninja matches for ZeroFG are only the always-built adapter sources VKZeroFG.cpp/VKZeroFGLog.cpp"
+      ]
+    },
+    {
+      "name": "fmt",
+      "version": "11.1.4",
+      "commit": "123913715afeb8a437e6388b4473fcc4753e1c9a",
+      "repo": "https://github.com/fmtlib/fmt.git",
+      "core_required": false,
+      "fetch_policy": "fetchcontent-only-when-zerofg-enabled",
+      "fetched_by": "FetchContent_Declare(zerofg_fmt ...) in android/CMakeLists.txt:190-193 (base) for ZeroFG's host kit; not fetched when ZeroFG is OFF (lead default)",
+      "license": "MIT",
+      "role": "header-only {fmt} used only by ZeroFG host kit",
+      "evidence": [
+        "android/CMakeLists.txt:190-196 (base) FetchContent_Declare(zerofg_fmt ... GIT_TAG 123913715afeb8a437e6388b4473fcc4753e1c9a); FMT_INSTALL OFF; fmt::fmt-header-only",
+        "android/tools/licenses/fmt-LICENSE.txt (MIT) and gen_open_source_licenses.py:180 declares {fmt} MIT used by ZeroFG"
+      ]
+    }
+  ],
+  "non_submodule": {
+    "librashader": {
+      "name": "librashader",
+      "path": "3rdparty/librashader",
+      "repo": "https://github.com/SnowflakePowered/librashader.git",
+      "pin": "87e8a97b50516d997defeaa168173dcd185d4022",
+      "source_of_pin": [
+        "ios/scripts/build-librashader-ios.sh:15 PIN=87e8a97b50516d997defeaa168173dcd185d4022",
+        ".github/workflows/armsx3.yml:88-96 reads PIN from ios/scripts/build-librashader-ios.sh and fetches the header at that commit"
+      ],
+      "scope": "core (header-only loader compiled into rpcs3_emu)",
+      "core_required": true,
+      "classification": "required-configure",
+      "classification_note": "lead tree adds a configure check android/CMakeLists.txt (FATAL_ERROR if include/librashader_ld.h missing); at base 5500d41 absence fails at compile in rpcs3/Emu/RSX/VK/upscalers/librashader_pass.h:38",
+      "required_files": ["include/librashader_ld.h"],
+      "role": "RetroArch .slangp Vulkan shader chains for the upscaler; librashader_ld.h is a header-only permissive loader that dlopen()s librashader.so at runtime (nothing MPL is linked into the core)",
+      "license": {
+        "header": "MIT (3rdparty/librashader/include/librashader_ld.h:3 SPDX-License-Identifier: MIT)",
+        "runtime_so": "MPL-2.0 (separate release artifact librashader.so staged in android/armsx3-ui/app/src/main/jniLibs/arm64-v8a; not built or linked by the core)",
+        "verified_from": "lead worktree core checkout 3rdparty/librashader at 87e8a97b... (git rev-parse HEAD matched): include/librashader_ld.h:1-8 SPDX MIT; rpcs3/Emu/RSX/VK/upscalers/librashader_pass.h:15-24; android/armsx3-ui/app/src/main/jniLibs/arm64-v8a/README.md:8"
+      },
+      "gitignored": ".gitignore:158-161 (3rdparty/librashader/)",
+      "evidence": [
+        "android/CMakeLists.txt:101-108 (base) comment + include dir 3rdparty/librashader/include for rpcs3_emu; lead adds if(NOT EXISTS ... ) FATAL_ERROR",
+        "android/CMakeLists.txt:218 (base) include dir also passed to armsx3-core",
+        "rpcs3/Emu/RSX/VK/upscalers/librashader_pass.h:15-24 licensing note; :38 #include <librashader_ld.h>",
+        "android/armsx3-ui/app/src/main/cpp/CMakeLists.txt:185-193 xmbvideo target also includes 3rdparty/librashader/include",
+        ".github/workflows/armsx3.yml:88-96 fetch command"
+      ]
+    },
+    "libadrenotools": {
+      "name": "libadrenotools",
+      "path": "android/armsx3-ui/app/src/main/cpp/libadrenotools",
+      "repo": "https://github.com/bylaws/libadrenotools.git",
+      "pin": "8fae8ce254dfc1344527e05301e43f37dea2df80",
+      "source_of_pin": [
+        ".github/workflows/armsx3.yml:98-105"
+      ],
+      "scope": "app-jni (Gradle JNI glue libarmsx3-jni.so; NOT part of the core build)",
+      "core_required": false,
+      "classification": "app-jni-only",
+      "init_submodules": true,
+      "post_fetch": [
+        "git -C <path> submodule update -q --init --depth 1"
+      ],
+      "role": "Adreno/Qualcomm custom Vulkan driver loader used by the JNI glue (core calls adrenotools via dlopen'ed entry points, not linked in core)",
+      "license": {
+        "spdx": "BSD-2-Clause",
+        "verified_from": "android/tools/licenses/libadrenotools-LICENSE.txt (BSD 2-Clause License) and app license generator declaration; shell branch assets uses THIRD_PARTY_NOTICES.txt"
+      },
+      "gitignored": ".gitignore:163 (android/**/cpp/libadrenotools/)",
+      "evidence": [
+        ".github/workflows/armsx3.yml:98-105 fetch command incl. git submodule update -q --init --depth 1",
+        "android/armsx3-ui/app/src/main/cpp/CMakeLists.txt:12-16 add_subdirectory(libadrenotools) when CMAKE_SYSTEM_PROCESSOR matches aarch64; :20-23 link adrenotools",
+        "android/armsx3-ui/app/src/main/cpp/CMakeLists.txt:5-6 comment: adrenotools lives HERE rather than in the core",
+        "android/src/armsx3-core.cpp:9136-9140 custom Vulkan driver loading via dlopen handle"
+      ]
+    }
+  },
+  "external_sources": [
+    {
+      "name": "FFmpeg",
+      "version": "8.1.1",
+      "url": "https://github.com/ffmpeg/ffmpeg/archive/n8.1.1.tar.gz",
+      "sha512": "e858e92e5eb08d562302cde371af55917df6e1fe53994e18462a3c929a40ede1828c2bd53c2a7d65a2cfd791782ead3cd94efb2def904f49cb5dd8ab5cd4256f",
+      "sha512_length_hex": 128,
+      "builder": "android/build-ffmpeg.sh",
+      "invoked_from": "android/ffmpeg.cmake at CMake configure time (execute_process) when lib/libavcodec.a is absent; included from root CMakeLists.txt:133-134 before add_subdirectory(3rdparty)",
+      "target_api_default": "FFMPEG_API=29 (lowest variant API); one build serves all variants (runtime CPU feature detection)",
+      "cache_path": "build-ffmpeg/8.1.1-arm64-v8a-82fe72c4bc",
+      "cache_key": "sha1(android/build-ffmpeg.sh)[:10] = 82fe72c4bc (file sha1 82fe72c4bc9de2917dd38245c8e38e9c4e7f6bdc)",
+      "build_flags_observed": "--target-os=android --arch=aarch64 --enable-cross-compile --cc=<ndk>/.../aarch64-linux-android29-clang --enable-static --disable-shared --enable-pic --disable-programs --disable-doc --disable-debug --disable-avdevice --disable-avfilter --enable-runtime-cpudetect --disable-autodetect + explicit decoder/muxer/demuxer/parser list; NO --enable-gpl, --enable-version3 or --enable-nonfree",
+      "produces": ["libavcodec.a", "libavformat.a", "libavutil.a", "libswscale.a", "libswresample.a"],
+      "license": "LGPL-2.1-or-later (app license JSON; default FFmpeg build without --enable-gpl; verify tarball COPYING after download)",
+      "role": "media decoding/encoding for cellVdec and ARMSX3 XMB media player",
+      "evidence": [
+        "android/build-ffmpeg.sh:20 VERSION=8.1.1; :21 SHA512=...; :22 URL=...; :26 API=\"${FFMPEG_API:-29}\"; :30-31 host tag Darwin/Linux; :45 curl download; :46-52 shasum -a 512 verification; :101-112 ./configure; :114-116 make && make install; :118-123 BUILDINFO",
+        "android/ffmpeg.cmake:22 set(FFMPEG_VERSION 8.1.1); :31-34 recipe hash + FFMPEG_PATH; :38-45 configure-time build with FATAL_ERROR on failure; :57-61 imported static libs; :64-70 3rdparty_ffmpeg interface",
+        "CMakeLists.txt:133-134 if(ANDROID) include(android/ffmpeg.cmake)",
+        "observed lead build: build-ffmpeg/8.1.1-arm64-v8a-82fe72c4bc/BUILDINFO (ffmpeg 8.1.1, sha512 ..., api 29, ndk 29.0.14206865) and lib/lib{avcodec,avformat,avutil,swscale,swresample}.a present"
+      ]
+    }
+  ],
+  "build": {
+    "configure": {
+      "command": "bash android/configure.sh",
+      "cwd": "repo root",
+      "default_build_dir": "build-android",
+      "env_overrides": {
+        "ANDROID_HOME": "Android SDK root (lead script probes $HOME/Android/Sdk and $HOME/Library/Android/sdk when unset; base defaulted to $HOME/Library/Android/sdk)",
+        "NDK_VERSION": "29.0.14206865",
+        "CMAKE_VERSION": "3.30.5",
+        "ANDROID_API": "33",
+        "BUILD_DIR": "$ROOT/build-android"
+      },
+      "extra_args": "forwarded to cmake via \"$@\" (CI passes -DARMSX3_ARM_MARCH=armv8.2-a+dotprod+fp16)",
+      "pinned_cmake_args_lead_configure": [
+        "-G Ninja",
+        "-DCMAKE_TOOLCHAIN_FILE=$ANDROID_HOME/ndk/29.0.14206865/build/cmake/android.toolchain.cmake",
+        "-DANDROID_ABI=arm64-v8a",
+        "-DANDROID_PLATFORM=android-33",
+        "-DCMAKE_BUILD_TYPE=Release",
+        "-DCMAKE_MAKE_PROGRAM=$ANDROID_HOME/cmake/3.30.5/bin/ninja",
+        "-DUSE_NATIVE_INSTRUCTIONS=OFF",
+        "-DUSE_SDL=OFF",
+        "-DUSE_SYSTEM_SDL=OFF",
+        "-DUSE_GAMEMODE=OFF",
+        "-DUSE_SYSTEM_LIBUSB=OFF",
+        "-DUSE_SYSTEM_CURL=OFF",
+        "-DUSE_SYSTEM_OPENCV=OFF",
+        "-DUSE_SYSTEM_FFMPEG=OFF",
+        "-DUSE_SYSTEM_ZLIB=ON",
+        "-DUSE_SYSTEM_PUGIXML=OFF",
+        "-DUSE_SYSTEM_LIBPNG=OFF",
+        "-DUSE_SYSTEM_GLSLANG=OFF",
+        "-DUSE_SYSTEM_PROTOBUF=OFF",
+        "-DUSE_SYSTEM_WOLFSSL=OFF",
+        "-DUSE_SYSTEM_MINIUPNPC=OFF",
+        "-DUSE_SYSTEM_RTMIDI=OFF",
+        "-DUSE_SYSTEM_ZSTD=OFF",
+        "-DUSE_SYSTEM_HIDAPI=OFF",
+        "-DUSE_SYSTEM_CUBEB=OFF",
+        "-DUSE_SYSTEM_VULKAN_MEMORY_ALLOCATOR=OFF",
+        "-DUSE_SYSTEM_OPENAL=OFF",
+        "-DUSE_VULKAN=ON",
+        "-DUSE_DISCORD_RPC=OFF",
+        "-DUSE_FAUDIO=OFF",
+        "-DUSE_LIBEVDEV=OFF",
+        "-DARMSX3_ENABLE_ZEROFG=OFF",
+        "-DARMSX3_ENABLE_REMOTE_PLAY=OFF",
+        "-DWITH_LLVM=ON",
+        "-DBUILD_LLVM=ON",
+        "-DSTATIC_LINK_LLVM=ON",
+        "-DUSE_LTO=OFF",
+        "-DASMJIT_NO_SHM_OPEN=ON"
+      ],
+      "source": [
+        "android/configure.sh:40-88 (lead); base lines 33-61 (fewer USE_SYSTEM_* pins, no USE_VULKAN pin, no ARMSX3_ENABLE_ZEROFG/REMOTE_PLAY)",
+        "observed lead CMakeCache.txt confirms all pinned USE_SYSTEM_* values, USE_VULKAN=ON, ARMSX3_ENABLE_ZEROFG=OFF, ARMSX3_ENABLE_REMOTE_PLAY=OFF, WITH_LLVM=ON, BUILD_LLVM=ON, STATIC_LINK_LLVM=ON, USE_LTO=OFF, ASMJIT_NO_SHM_OPEN=ON, ANDROID_PLATFORM=android-33"
+      ],
+      "configure_time_side_effects_observed": [
+        "FFmpeg 8.1.1 downloaded, SHA512-verified and built by android/build-ffmpeg.sh into build-ffmpeg/8.1.1-arm64-v8a-82fe72c4bc (when lib/libavcodec.a missing)",
+        "Abseil 20250512.1 (76bb24329e8bf5f39704eb10d21b9a80befa7c81) fetched into build-android/_deps/absl-src by FetchContent (unless -DFETCHCONTENT_SOURCE_DIR_ABSL is provided)",
+        "ZeroFG OFF -> no build-android/_deps/zerofg entry (observed _deps contains only absl-build/absl-src/absl-subbuild)",
+        "ARMSX3_NO_REMOTE_PLAY defined; lead build.ninja contains 617 occurrences (grep -c = 617)",
+        "lead also passes android/stamp-git-version.sh in CI before configure (.github/workflows/armsx3.yml:108)"
+      ],
+      "measured_lead_configure": "lead reports clean configure succeeded (27s warm / 12s re-configure per lead); build-android/{CMakeCache.txt,build.ninja,compile_commands.json} exist (observed 2026-12-20). Full ninja core build was NOT run by this worker."
+    },
+    "build": {
+      "command": "PATH=\"$ANDROID_HOME/cmake/3.30.5/bin:$PATH\" ninja -C build-android android/libarmsx3-core.so",
+      "ci_command": "export PATH=\"$ANDROID_HOME/cmake/$CMAKE_VERSION/bin:$PATH\"; timeout 19000 ninja -C build-android android/libarmsx3-core.so",
+      "target": "android/libarmsx3-core.so",
+      "output": "build-android/android/libarmsx3-core.so (unstripped; README estimates ~1.3 GB)",
+      "additional_targets": "armsx3_spu_codegen_identity custom target runs before rpcs3_emu compiles (android/CMakeLists.txt:111-133 base; requires Python3)",
+      "source": [
+        ".github/workflows/armsx3.yml:112-115",
+        "android/build-variants.sh:200 (base; lead :224) ninja -C \"$build_dir\" android/libarmsx3-core.so",
+        "observed lead build-android/build.ninja:65212 build android/libarmsx3-core.so; :65821 build armsx3-core: phony android/libarmsx3-core.so"
+      ]
+    },
+    "strip_and_stage": {
+      "ci_linux": "\"$ANDROID_HOME/ndk/$NDK_VERSION/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip\" --strip-unneeded -o android/armsx3-ui/app/src/main/jniLibs/arm64-v8a/libarmsx3-core.so build-android/android/libarmsx3-core.so",
+      "lead_variants_script": "probes $ANDROID_HOME/ndk/$ndk/toolchains/llvm/prebuilt/*/bin for llvm-strip + llvm-readelf (lead build-variants.sh:146-156,227-234) then llvm-strip --strip-unneeded -o $UI/app/src/main/jniLibs/arm64-v8a/libarmsx3-core.so $build_dir/android/libarmsx3-core.so",
+      "staged_path": "android/armsx3-ui/app/src/main/jniLibs/arm64-v8a/libarmsx3-core.so",
+      "source": [
+        ".github/workflows/armsx3.yml:124-129",
+        "android/build-variants.sh:202,208,217-218 (base hardcoded darwin-x86_64; lead fixes host probing)",
+        "android/build-play-aab.sh:92,102 (base hardcoded darwin-x86_64; lead build-play-aab.sh:105-115,124 probes NDK 29.0.14206865 prebuilt host dir)"
+      ]
+    },
+    "variants_script": {
+      "script": "android/build-variants.sh",
+      "usage": [
+        "android/build-variants.sh # all four variants: legacy a11 a13 a15",
+        "android/build-variants.sh a13 # one variant",
+        "android/build-variants.sh a13 a15 # subset",
+        "VARIANTS=\"a13\" android/build-variants.sh",
+        "ARMSX3_PGO=generate android/build-variants.sh a15 (instrumented; APK suffixed -PGO-RECORD)",
+        "ARMSX3_PGO=use ARMSX3_PGO_PROFILE=/abs/path.profdata android/build-variants.sh a15",
+        "ARMSX3_LTO=on android/build-variants.sh a15"
+      ],
+      "env": ["ANDROID_HOME (lead probes ~/Android/Sdk, ~/Library/Android/sdk)", "JAVA_HOME (lead falls back to Android Studio jbr or PATH java)", "CMAKE_VERSION=3.30.5", "OUT_DIR=$HOME/Downloads", "NINJA_JOBS"],
+      "per_variant_flow": [
+        "stamp version once: bash android/stamp-git-version.sh",
+        "configure if build.ninja missing or API/march/PGO/LTO mismatch: NDK_VERSION=<ndk> ANDROID_API=<api> BUILD_DIR=build-<name> bash android/configure.sh -DARMSX3_ARM_MARCH=<march> -DARMSX3_PGO=<pgo> -DARMSX3_PGO_PROFILE=<profile> -DUSE_LTO=<ON|OFF>",
+        "ninja -C build-<name> android/libarmsx3-core.so",
+        "llvm-readelf -S checks __llvm_prf_cnts matches ARMSX3_PGO",
+        "llvm-strip --strip-unneeded -o jniLibs/arm64-v8a/libarmsx3-core.so",
+        "(cd android/armsx3-ui && ./gradlew --quiet :app:assembleGithubRelease -Parmsx3.minSdk=<api> -Parmsx3.needsDotprod=<true|false>)",
+        "copy app/build/outputs/apk/github/release/app-github-release.apk to $OUT_DIR/ARMSX3-<versionName>-<suffix>.apk"
+      ],
+      "source": [
+        "android/build-variants.sh:1-72 usage/comments (base; lead updates 'four variants' comment)",
+        "android/build-variants.sh:96-129 variants/PGO/LTO (base; lead :106-111 etc.)",
+        "android/build-variants.sh:135-243 build_variant (base; lead ~160-260)",
+        "app compileSdk/targetSdk at base and lead: compileSdk 37 / targetSdk 37; note shell branch replaces the app with :app:assembleRelease"
+      ]
+    },
+    "play_aab": {
+      "script": "android/build-play-aab.sh",
+      "preconditions": [
+        "legacy core built at build-legacy/android/libarmsx3-core.so (run android/build-variants.sh legacy first, or ninja -C build-legacy android/libarmsx3-core.so)",
+        "android/armsx3-ui/keystore.properties present with non-placeholder upload key (storeFile/storePassword/keyAlias/keyPassword); script prints keytool instructions and exits 1 otherwise",
+        "JAVA_HOME set or discoverable; lead falls back to Android Studio jbr, then PATH java"
+      ],
+      "env": ["OUT_DIR=$HOME/Downloads", "ANDROID_HOME", "NDK_VERSION=29.0.14206865 (lead)", "PLAY_MIN_SDK=30 (default, overridable)", "JAVA_HOME"],
+      "steps": [
+        "stamp version: bash android/stamp-git-version.sh",
+        "stage stripped legacy core into android/armsx3-ui/app/src/main/jniLibs/arm64-v8a/libarmsx3-core.so (refuse PGO recording core via llvm-readelf __llvm_prf_cnts check)",
+        "remove stale libarmsx3_lsfg.so",
+        "./gradlew --quiet :app:bundlePlayRelease -Parmsx3.minSdk=$MIN_SDK -Parmsx3.noMinify -Parmsx3.uploadSigning",
+        "extract AAB to temp dir and fail closed on forbidden permissions/services and required applicationId com.armsx3.play + libarmsx3-core.so",
+        "copy app/build/outputs/bundle/playRelease/app-play-release.aab to $OUT_DIR/ARMSX3-<versionName>-play.aab"
+      ],
+      "output": "$OUT_DIR/ARMSX3-1.9.5-play.aab (versionName read from app/build.gradle.kts)",
+      "source": [
+        "android/build-play-aab.sh:31 MIN_SDK default 30; :49-75 keystore check; :83-108 legacy core staging/readelf/strip; :113-116 bundle build; :128-212 bundle verification; :214-216 output copy",
+        "lead fixes: build-play-aab.sh:29-35 ANDROID_HOME/NDK_VERSION, :50-59 JAVA_HOME fallback, :105-115 LLVM_BIN host probing",
+        "integration risk: tower/ps3apk/shell app has no flavors and uses :app:assembleRelease / applicationId com.armsx3, so :app:bundlePlayRelease + com.armsx3.play checks in android/build-play-aab.sh require parent integration"
+      ]
+    },
+    "zerofg": {
+      "default": "OFF in lead tree (option ARMSX3_ENABLE_ZEROFG \"Build ZeroFG frame generation\" OFF; lead configure.sh:79 passes -DARMSX3_ENABLE_ZEROFG=OFF); ON at base 5500d41 (android/CMakeLists.txt:148)",
+      "fetchcontent_when_off": "none: include(FetchContent) and FetchContent_Declare/MakeAvailable are entirely inside if(ARMSX3_ENABLE_ZEROFG AND CMAKE_ANDROID_ARCH_ABI STREQUAL \"arm64-v8a\") (base :157-185; lead same block with OFF default)",
+      "observed": "lead build-android/_deps contains only absl-*; no _deps/zerofg; build.ninja only references the always-built adapter sources rpcs3/Emu/RSX/VK/ZeroFG/VKZeroFG.cpp and VKZeroFGLog.cpp",
+      "enable_optional": "bash android/configure.sh -DARMSX3_ENABLE_ZEROFG=ON (optionally -DZEROFG_SOURCE_DIR=/abs/ZeroFG) ; FetchContent pins ZeroFG 2d15f6e935aae056fabb57a8fde196475fb92a77 and fmt 123913715afeb8a437e6388b4473fcc4753e1c9a"
+    },
+    "remote_play": {
+      "default": "OFF in lead tree: option(ARMSX3_ENABLE_REMOTE_PLAY ... OFF) and lead configure.sh:80 passes -DARMSX3_ENABLE_REMOTE_PLAY=OFF; defines ARMSX3_NO_REMOTE_PLAY on rpcs3_emu (PUBLIC) and armsx3-core (PRIVATE) when OFF",
+      "observed": "lead build-android/build.ninja contains 617 occurrences of ARMSX3_NO_REMOTE_PLAY",
+      "miniupnp": "still linked as 3rdparty::miniupnpc for RPCN/NP UPnP even with remote play OFF (lead android/CMakeLists.txt comment)",
+      "source": [
+        "lead android/configure.sh:77-80",
+        "lead android/CMakeLists.txt ARMSX3_ENABLE_REMOTE_PLAY block (around lines 255-275 at time of reading)",
+        "lead rpcs3/Emu/RSX/VK/VKPresent.cpp and VKGSRender.* guarded with ARMSX3_NO_REMOTE_PLAY (lead diff)"
+      ]
+    }
+  },
+  "risks": [
+    {
+      "id": "R1-uninitialized-submodules",
+      "severity": "expected-until-fetch",
+      "detail": "All 32 submodule gitlinks are uninitialized in worktree core-w1 (git submodule status shows '-' for all 32). 24 required submodules must be initialized via tools/deps/manifests/fetch-required.sh before configure. The 8 not-needed submodules stay uninitialized.",
+      "evidence": ["git submodule status in core-w1 (2026-12-20)"]
+    },
+    {
+      "id": "R2-base-darwin-strip-hardcode",
+      "severity": "fixed-in-lead-pending-integration",
+      "detail": "Base 5500d41 hardcodes toolchains/llvm/prebuilt/darwin-x86_64 in android/build-variants.sh:202,208 and android/build-play-aab.sh:92,102, which fails on Linux hosts. Lead tree fixes this by probing $NDK/toolchains/llvm/prebuilt/*/bin (lead build-variants.sh:146-156,227-234; lead build-play-aab.sh:105-115,124) and fixes ANDROID_HOME/JAVA_HOME Linux fallbacks. tools/deps/manifests does not modify those scripts; parent must integrate the lead commit.",
+      "evidence": ["android/build-variants.sh:76-77,202,208 (base)", "android/build-play-aab.sh:92,102 (base)", "lead worktree diff"]
+    },
+    {
+      "id": "R3-base-no-librashader-configure-check",
+      "severity": "fixed-in-lead-pending-integration",
+      "detail": "Base 5500d41 has no configure-time check for 3rdparty/librashader; missing header fails only at compile in librashader_pass.h:38. Lead adds FATAL_ERROR at android/CMakeLists.txt (message references tools/deps/manifests/BUILD.md and pin 87e8a97b...).",
+      "evidence": ["android/CMakeLists.txt:101-108 (base)", "rpcs3/Emu/RSX/VK/upscalers/librashader_pass.h:38", "lead worktree android/CMakeLists.txt"]
+    },
+    {
+      "id": "R4-base-zerofg-default-on",
+      "severity": "fixed-in-lead-pending-integration",
+      "detail": "Base 5500d41 defaults ARMSX3_ENABLE_ZEROFG=ON (android/CMakeLists.txt:148), which would FetchContent ZeroFG+fmt at configure; lead changes default to OFF and pins -DARMSX3_ENABLE_ZEROFG=OFF in configure.sh:79.",
+      "evidence": ["android/CMakeLists.txt:148,157-195 (base)", "lead android/CMakeLists.txt / configure.sh:79"]
+    },
+    {
+      "id": "R5-apache2-gplv2-compat",
+      "severity": "legal-review-UNKNOWN",
+      "detail": "Apache-2.0 components are linked into GPL-2.0-only libarmsx3-core.so: LLVM (Apache-2.0 WITH LLVM-exception), SPIRV-Cross (Apache-2.0), Oboe (Apache-2.0), Abseil (Apache-2.0, built into libprotobuf). The FSF treats Apache-2.0 as incompatible with GPLv2 (except where an exception applies); do not guarantee compatibility. See LICENSES.md.",
+      "evidence": ["3rdparty/llvm/llvm/llvm/LICENSE.TXT", "3rdparty/spirv-cross/SPIRV-Cross/LICENSE", "3rdparty/oboe/oboe/LICENSE", "build-android/_deps/absl-src/LICENSE"]
+    },
+    {
+      "id": "R6-wolfssl-license",
+      "severity": "residual-risk-legal-review",
+      "detail": "Pinned wolfSSL commit 3c5eead44904df64e6a5a1f4ebdce377d35a849a (3rdparty/wolfssl/wolfssl): COPYING is GPLv3 and src/ssl.c headers say GPLv3-or-later, BUT 3rdparty/wolfssl/wolfssl/LICENSING appends an exception: wolfSSL is made available under GPLv3 with the exception that when combined with Exception Software (list includes 'RPCS3' at LICENSING:22), licensee may elect GPLv2 instead of GPLv3. Documented basis: ARMSX3 declares itself RPCS3-derived (README.md:79 base / :114 lead 'Based on RPCS3, https://github.com/RPCS3/rpcs3'). Explicit residual risk (legal review, not an established conflict): derivative-work scope and full effect of the election. No commercial wolfSSL license obtained. Old app metadata (gen_open_source_licenses.py:159-160) declared 'GPL-3.0-or-later' which is wrong/incomplete; shell branch deleted open_source_licenses.json; parent will include wolfSSL text + exception in final NOTICE. Submodule uninitialized in core-w1; verified from lead checkout at pinned commit.",
+      "evidence": ["3rdparty/wolfssl/wolfssl/COPYING", "3rdparty/wolfssl/wolfssl/LICENSING:1-25 (:22 RPCS3)", "3rdparty/wolfssl/wolfssl/src/ssl.c:8-10", "README.md:79 (base) / lead README.md:114", "android/tools/gen_open_source_licenses.py:159-160"]
+    },
+    {
+      "id": "R7-lgpl-static-linking",
+      "severity": "compliance-obligation",
+      "detail": "FFmpeg (LGPL-2.1-or-later, static libs), libusb (LGPL-2.1-or-later), SoundTouch (LGPL-2.1-or-later) are statically linked into libarmsx3-core.so. LGPL requires notices, corresponding source, and a way for users to relink modified library versions (or separate libraries). SoundTouch/FFmpeg/libusb licenses differ on exact SPDX (app JSON says LGPL-2.1 for SoundTouch, LGPL-2.1-or-later for FFmpeg/libusb).",
+      "evidence": ["android/build-ffmpeg.sh:101-116", "3rdparty/libusb/libusb/libusb/libusb.h:11-13", "3rdparty/SoundTouch/soundtouch/include/SoundTouch.h:51-52"]
+    },
+    {
+      "id": "R8-host-platform-gap",
+      "severity": "environment",
+      "detail": "Host $ANDROID_HOME/platforms contains android-35 and android-36 only. Base/lead app compileSdk=37 (android/armsx3-ui/app/build.gradle.kts:28) needs platform 37 for Gradle; shell branch compileSdk=36 matches host. Core configure/build only needs NDK sysroot (android-33/29/35 headers present).",
+      "evidence": ["ls /home/vgpnk/Android/Sdk/platforms -> android-35 android-36", "android/armsx3-ui/app/build.gradle.kts:28", "shell:android/armsx3-ui/app/build.gradle.kts:14"]
+    },
+    {
+      "id": "R9-shell-branch-integration",
+      "severity": "pending-parent-integration",
+      "detail": "Shell branch (tower/ps3apk/shell) replaces the app module: compileSdk/targetSdk 36, minSdk 29, ndkVersion 29.0.14206865, AGP 9.5.3, Gradle 9.9.4, JNI CMake 3.22.1, :app:assembleRelease, no product flavors, applicationId com.armsx3 (base app is com.armsx3 / play flavor com.armsx3.play). android/build-play-aab.sh (base/lead) expects flavors and :app:bundlePlayRelease plus com.armsx3.play; that needs parent integration/decision.",
+      "evidence": ["shell:android/armsx3-ui/app/build.gradle.kts:12-22,44-48", "shell:android/armsx3-ui/build.gradle.kts:4", "android/build-play-aab.sh:198-202 (base)"]
+    },
+    {
+      "id": "R10-abseil-network-fetch",
+      "severity": "reproducibility-network",
+      "detail": "Even with ZeroFG OFF, configure fetches Abseil via FetchContent (pinned commit 76bb24329e8bf5f39704eb10d21b9a80befa7c81) unless -DFETCHCONTENT_SOURCE_DIR_ABSL=<checkout> is passed. Offline builds must prefetch via fetch-required.sh (cache build-deps/abseil-cpp).",
+      "evidence": ["lead 3rdparty/protobuf/CMakeLists.txt:26-38", "3rdparty/protobuf/protobuf/cmake/dependencies.cmake:15"]
+    },
+    {
+      "id": "R11-ffmpeg-external-tarball",
+      "severity": "reproducibility-network",
+      "detail": "FFmpeg 8.1.1 is downloaded from GitHub at first configure (android/build-ffmpeg.sh:45) and verified by SHA512 (128 hex pinned). It is not committed; offline configure requires a pre-built build-ffmpeg/8.1.1-arm64-v8a-82fe72c4bc or local tarball/cache (script itself always curls; no local tarball option observed).",
+      "evidence": ["android/build-ffmpeg.sh:20-22,44-52", "android/ffmpeg.cmake:31-45"]
+    },
+    {
+      "id": "R12-not-needed-submodule-licenses-unknown",
+      "severity": "documentation-gap",
+      "detail": "Licenses of the 8 not-needed-on-android submodules (7zip, FAudio, discord-rpc, feralinteractive, ffmpeg-core, SDL, opencv, zlib) are UNKNOWN because those submodules are uninitialized everywhere observed. They are not built on Android, but CI's submodules: recursive still fetches them. Verify with the commands in LICENSES.md if they are ever built or distributed.",
+      "evidence": ["git submodule status in core-w1 and core (all 8 show '-')"]
+    }
+  ]
+}

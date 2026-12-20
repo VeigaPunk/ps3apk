@@ -40,11 +40,13 @@ extern atomic_t<u64> g_pipeline_cache_flush_generation;
 extern atomic_t<recording_mode> g_recording_mode;
 // android/src/armsx3-core.cpp: Cardboard VR, packed (see _armsx3_setCardboardVr)
 extern atomic_t<u32> g_cardboard_vr;
+#ifndef ARMSX3_NO_REMOTE_PLAY
 // android/src/remote_play.cpp
 extern atomic_t<u32> g_remote_play_max_size;
 extern atomic_t<u32> g_remote_play_frames;
 extern atomic_t<u32> g_remote_play_skipped;
 extern atomic_t<bool> g_remote_play_hardware;
+#endif
 
 namespace vk
 {
@@ -2376,10 +2378,14 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 	recording_readback_drain();
 #endif
 	const bool user_asked_for_screenshot = g_user_asked_for_screenshot.exchange(false);
+#ifndef ARMSX3_NO_REMOTE_PLAY
 	// Remote play takes the recording hook too, but reads frames back on its own path (below).
 	const u32 remote_play_max_size = g_remote_play_max_size.load();
 	const bool remote_play_capture = remote_play_max_size && g_recording_mode != recording_mode::stopped && m_frame->can_consume_frame();
 	const bool user_is_recording = !remote_play_max_size && (g_recording_mode != recording_mode::stopped && m_frame->can_consume_frame());
+#else
+	const bool user_is_recording = (g_recording_mode != recording_mode::stopped && m_frame->can_consume_frame());
+#endif
 	const bool need_media_capture = user_asked_for_screenshot || user_is_recording;
 
 #ifdef __APPLE__
@@ -2429,6 +2435,7 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 		}
 	};
 
+#ifndef ARMSX3_NO_REMOTE_PLAY
 	if (image_to_flip && remote_play_capture)
 	{
 		remote_capture_record(image_to_flip, buffer_width, buffer_height, remote_play_max_size);
@@ -2437,6 +2444,7 @@ bool VKGSRender::present_frame(const rsx::display_flip_info_t& info)
 	{
 		remote_capture_release(false);
 	}
+#endif
 
 	// WARNING: We have to do this here. We cannot touch the acquired image on the CB and then do a hard sync on it before it is submitted to the presentation engine.
 	// That introduces a WRITE_AFTER_PRESENT (from the previous present) when we later try to present on a different CB
@@ -3403,6 +3411,7 @@ void VKGSRender::post_present()
 
 namespace vk
 {
+#ifndef ARMSX3_NO_REMOTE_PLAY
 	// ARMSX3 remote play: a capture pass's target. Its framebuffers go with it when the resource
 	// manager finally destroys it, after the frames that drew into it have completed, the way render
 	// targets do theirs, instead of while a pending frame may still use them.
@@ -3552,8 +3561,10 @@ void main()
 			target->change_layout(cmd, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL);
 		}
 	};
+#endif
 }
 
+#ifndef ARMSX3_NO_REMOTE_PLAY
 void VKGSRender::remote_capture_record(vk::viewable_image* src, u32 width, u32 height, u32 max_size)
 {
 	g_remote_play_frames++;
@@ -3977,6 +3988,7 @@ void VKGSRender::remote_capture_release(bool device_idle)
 	discard(m_remote_capture_uv);
 	discard(m_remote_capture_rgba);
 }
+#endif
 
 #ifdef __APPLE__
 // A free slot whose buffer holds size bytes, or null when every slot still waits for the GPU or the recorder.
