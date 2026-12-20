@@ -117,6 +117,45 @@ def empty_state() -> dict:
     return {"schema": STATE_SCHEMA, "baseline_metrics": None, "axes": {}}
 
 
+def load_kernel():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("ps3apk_evolve_kernel", EVOLVE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+class EvaluateMetricsTest(unittest.TestCase):
+    BASELINE = {
+        "mean_fps": 59.0, "p99_frame_ms": 16.0, "pct_over_33_3ms": 1.0,
+        "input_to_photon_p95_ms": 40.0, "thermal_drift_pct": 2.0, "duration_s": 600.0,
+    }
+
+    def setUp(self) -> None:
+        self.kernel = load_kernel()
+
+    def test_target_gain_does_not_mask_another_target_regression(self) -> None:
+        candidate = dict(self.BASELINE, mean_fps=60.0, p99_frame_ms=25.0)
+        result = self.kernel.evaluate_metrics("frame_pacing", self.BASELINE, candidate)
+        self.assertEqual(result["decision"], self.kernel.REJECT)
+        self.assertEqual(result["reasons"], ["TARGET_REGRESSION"])
+        self.assertEqual(result["target_regressions"], ["p99_frame_ms"])
+        self.assertEqual(result["target_improvements"], ["mean_fps"])
+
+    def test_target_gain_with_no_regression_is_kept(self) -> None:
+        candidate = dict(self.BASELINE, mean_fps=60.0, p99_frame_ms=15.5)
+        result = self.kernel.evaluate_metrics("frame_pacing", self.BASELINE, candidate)
+        self.assertEqual(result["decision"], self.kernel.KEEP)
+        self.assertEqual(result["reasons"], [])
+        self.assertEqual(result["target_regressions"], [])
+
+    def test_unchanged_candidate_is_rejected_without_regression(self) -> None:
+        result = self.kernel.evaluate_metrics("frame_pacing", self.BASELINE, dict(self.BASELINE))
+        self.assertEqual(result["decision"], self.kernel.REJECT)
+        self.assertEqual(result["reasons"], ["NO_TARGET_IMPROVEMENT"])
+
+
 class EvolveCliTest(unittest.TestCase):
     def setUp(self) -> None:
         SCRATCH_ROOT.mkdir(parents=True, exist_ok=True)

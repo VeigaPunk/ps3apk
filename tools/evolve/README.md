@@ -110,9 +110,9 @@ typed reasons.
   `EVIDENCE_BLOCKED` (verdict `overall_status` not PASS/FAIL),
   `MISSING_BASELINE`, `MISSING_METRIC_EVIDENCE`. `next` also refuses candidate
   evaluation/keep when the verdict is unusable (`BLOCKED_EVIDENCE`).
-- Candidate is kept only when every protected metric is no worse and at least
-  one target metric strictly improves, using exact finite deltas. Otherwise:
-  `PROTECTED_REGRESSION`, `NO_TARGET_IMPROVEMENT`, or `NONFINITE_METRIC`
+- Candidate is kept only when no protected or target metric gets worse and at
+  least one target metric strictly improves, using exact finite deltas. Otherwise:
+  `PROTECTED_REGRESSION`, `TARGET_REGRESSION`, `NO_TARGET_IMPROVEMENT`, or `NONFINITE_METRIC`
   (NaN/Infinity). Unknown metric names are BLOCKED (`UNKNOWN_METRIC`).
 - When all axes are skipped or blocked, `plan` reports EXHAUSTED or BLOCKED
   with the per-axis reasons recorded.

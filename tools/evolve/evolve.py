@@ -501,6 +501,7 @@ def evaluate_metrics(axis_id: str, baseline: dict, candidate: dict) -> dict:
         "axis": axis_id,
         "metrics": {},
         "target_improvements": [],
+        "target_regressions": [],
         "protected_regressions": [],
         "nonfinite_metrics": [],
         "missing_metrics": [],
@@ -558,11 +559,16 @@ def evaluate_metrics(axis_id: str, baseline: dict, candidate: dict) -> dict:
         }
         if role == "target" and improved:
             result["target_improvements"].append(metric)
+        if role == "target" and worsened:
+            result["target_regressions"].append(metric)
         if role == "protected" and worsened:
             result["protected_regressions"].append(metric)
 
     if result["protected_regressions"]:
         result["reasons"].append("PROTECTED_REGRESSION")
+    if result["target_regressions"]:
+        # A gain in one target must not mask a loss in another target of the same axis.
+        result["reasons"].append("TARGET_REGRESSION")
     if not result["target_improvements"]:
         result["reasons"].append("NO_TARGET_IMPROVEMENT")
     result["decision"] = KEEP if not result["reasons"] else REJECT
