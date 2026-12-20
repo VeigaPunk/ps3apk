@@ -1,12 +1,12 @@
 package com.armsx3;
 
 import android.content.Context;
-import android.provider.Settings;
 import android.util.Log;
 
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -23,6 +23,7 @@ public final class GateLog {
     private static File file;
     private static String sessionId = "";
     private static String clientId = "";
+    private static long lastEventMonoNs;
     private static boolean initialized;
 
     private GateLog() {}
@@ -37,16 +38,51 @@ public final class GateLog {
             if (dir != null) {
                 if (!dir.exists()) dir.mkdirs();
                 file = new File(dir, "gate_events.jsonl");
+                try {
+                    // One process = one session: appending onto a previous process's file
+                    // would mix session_id values and fail SESSION_ID_INCONSISTENT.
+                    new FileOutputStream(file, false).close();
+                } catch (Throwable ignored) {
+                    // If the stale file cannot be truncated, do not append a new session to it.
+                    if (!file.delete()) file = null;
+                }
             }
             sessionId = randomHex(16);
-            String androidId = "";
-            try {
-                androidId = Settings.Secure.getString(app.getContentResolver(), Settings.Secure.ANDROID_ID);
-            } catch (Throwable ignored) {
-            }
-            clientId = sha256Hex(androidId != null ? androidId : "unknown").substring(0, 16);
+            clientId = readClientRole(dir);
             initialized = true;
         }
+    }
+
+    /** Gate evidence role: clientA/clientB (run_gate.py normalize_client), overridable via client_id.txt. */
+    private static String readClientRole(File dir) {
+        if (dir != null) {
+            try {
+                File f = new File(dir, "client_id.txt");
+                if (f.isFile() && f.length() > 0 && f.length() <= 64) {
+                    byte[] data = new byte[(int) f.length()];
+                    int off = 0;
+                    try (FileInputStream in = new FileInputStream(f)) {
+                        while (off < data.length) {
+                            int n = in.read(data, off, data.length - off);
+                            if (n < 0) break;
+                            off += n;
+                        }
+                    }
+                    String role = new String(data, 0, off, StandardCharsets.UTF_8)
+                            .trim().toLowerCase(Locale.US);
+                    if (role.equals("a") || role.equals("clienta")
+                            || role.equals("client_a") || role.equals("client-a")) {
+                        return "clientA";
+                    }
+                    if (role.equals("b") || role.equals("clientb")
+                            || role.equals("client_b") || role.equals("client-b")) {
+                        return "clientB";
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        return "clientA";
     }
 
     public static String filePath() {
@@ -62,18 +98,22 @@ public final class GateLog {
     }
 
     public static void event(String event, JSONObject fields) {
-        JSONObject root = new JSONObject();
-        try {
-            root.put("t_mono_ns", System.nanoTime());
-            root.put("session_id", sessionId);
-            root.put("client_id", clientId);
-            root.put("event", event != null ? event : "");
-            root.put("fields", sanitize(fields != null ? fields : new JSONObject()));
-        } catch (Throwable t) {
-            return;
-        }
-        String line = root.toString();
+        String line;
         synchronized (LOCK) {
+            JSONObject root = new JSONObject();
+            try {
+                long t = System.nanoTime();
+                if (t < lastEventMonoNs) t = lastEventMonoNs;
+                lastEventMonoNs = t;
+                root.put("t_mono_ns", t);
+                root.put("session_id", sessionId);
+                root.put("client_id", clientId);
+                root.put("event", event != null ? event : "");
+                root.put("fields", sanitize(fields != null ? fields : new JSONObject()));
+            } catch (Throwable t) {
+                return;
+            }
+            line = root.toString();
             if (file != null) {
                 FileOutputStream out = null;
                 try {
@@ -135,7 +175,7 @@ public final class GateLog {
         }
     }
 
-    private static String hex(byte[] data) {
+    static String hex(byte[] data) {
         char[] digits = "0123456789abcdef".toCharArray();
         char[] out = new char[data.length * 2];
         for (int i = 0; i < data.length; i++) {

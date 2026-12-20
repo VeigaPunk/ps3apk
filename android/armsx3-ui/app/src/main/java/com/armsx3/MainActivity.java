@@ -149,6 +149,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private volatile boolean destroyed;
     private volatile int lastState;
     private volatile String lastTitle = "";
+    private volatile boolean fatalErrorSeen;
 
     private int lastInputD1 = -1;
     private int lastInputD2 = -1;
@@ -198,6 +199,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         File ext = getExternalFilesDir(null);
         rootDir = ext != null ? ext : getFilesDir();
         rootArg = rootDir.getAbsolutePath() + "/";
+        FixtureEvidence.init(rootDir);
         corePath = getApplicationInfo().nativeLibraryDir + "/libarmsx3-core.so";
         jniLoaded = NativeBridge.load();
         if (!jniLoaded) {
@@ -322,11 +324,36 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onDestroy() {
         destroyed = true;
         ui.removeCallbacksAndMessages(null);
+        boolean bootPending = FixtureEvidence.isBootInProgress();
+        FixtureEvidence.onRunEnded();
+        int exitState = lastState;
+        boolean stateKnown = false;
+        boolean errorReadOk = false;
+        if (coreReady()) {
+            try {
+                exitState = NativeBridge.getState();
+                stateKnown = true;
+            } catch (Throwable ignored) {
+            }
+            try {
+                String pending = safe(NativeBridge.takeGameError());
+                errorReadOk = true;
+                if (!pending.isEmpty()) {
+                    fatalErrorSeen = true;
+                    lastGameError = pending;
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (stateKnown) lastState = exitState;
+        boolean clean = coreReady() && stateKnown && errorReadOk && exitState == 0
+                && !fatalErrorSeen && !bootPending;
         JSONObject fields = new JSONObject();
         try {
             fields.put("reason", isFinishing() ? "finishing" : "destroyed");
-            fields.put("state", lastState);
+            fields.put("state", exitState);
             fields.put("title", lastTitle);
+            fields.put("clean", clean);
         } catch (Throwable ignored) {
         }
         GateLog.event("exit", fields);
@@ -728,6 +755,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             f.put("initialized", initialized);
             f.put("core_version", safe(coreVersionText));
             f.put("firmware_present", isFirmwarePresent());
+            putLaunchIdentity(f);
             if (error != null && !error.isEmpty()) f.put("error", error);
             if (ok) {
                 f.put("games_collected", collected);
@@ -739,6 +767,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } catch (Throwable ignored) {
         }
         GateLog.event("boot", f);
+    }
+
+    private void putLaunchIdentity(JSONObject f) {
+        try {
+            f.put("launch_origin", "ui");
+            f.put("launcher_entry", true);
+            f.put("package", getPackageName());
+            f.put("activity", MainActivity.class.getName());
+        } catch (Throwable ignored) {
+        }
     }
 
     private void emitPause(String reason) {
@@ -800,12 +838,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             updateDiagnostics();
             return;
         }
-        int state = 0;
+        int state = lastState;
         int compileState = 0;
         String title = "";
         String error = "";
+        boolean stateOk = false;
         try {
             state = NativeBridge.getState();
+            stateOk = true;
             title = safe(NativeBridge.getTitle());
             error = safe(NativeBridge.takeGameError());
             compileState = NativeBridge.getPlayCompileState();
@@ -813,12 +853,16 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             Log.w(TAG, "core poll failed: " + t);
         }
         int prevState = lastState;
-        lastState = state;
+        if (stateOk) lastState = state;
         if (!title.isEmpty()) lastTitle = title;
-        if (!error.isEmpty()) lastGameError = error;
+        if (!error.isEmpty()) {
+            fatalErrorSeen = true;
+            lastGameError = error;
+        }
         updateStatusUi(state, title, compileState);
         updateDiagnostics();
-        if (gameSession && state == 0 && (prevState != 0 || !lastGameError.isEmpty())) {
+        if (stateOk && gameSession && state == 0) {
+            FixtureEvidence.onRunEnded();
             boolean fromActive = prevState != 0;
             gameSession = false;
             String err = lastGameError;
@@ -1466,9 +1510,39 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
         if (path == null || path.isEmpty()) return;
         setMessage("Booting " + path + "…");
+        gameSession = false;
         workerExecute(() -> {
+            if (destroyed) return;
             int result;
             String error = "";
+            fatalErrorSeen = false;
+            lastGameError = "";
+            if (FixtureEvidence.hasActiveRun()) {
+                // Stop the previous run before taking the new TTY offset so its output
+                // cannot be attributed to this run.
+                try {
+                    NativeBridge.kill();
+                } catch (Throwable t) {
+                    Log.w(TAG, "pre-boot kill failed: " + t);
+                }
+                for (int i = 0; i < 100 && !destroyed; i++) {
+                    int st = 0;
+                    try {
+                        st = NativeBridge.getState();
+                    } catch (Throwable t) {
+                        break;
+                    }
+                    if (st == 0) break;
+                    try {
+                        Thread.sleep(50L);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            }
+            if (destroyed) return;
+            FixtureEvidence.onBootStart(path);
             try {
                 NativeBridge.takeGameError();
                 result = NativeBridge.boot(path);
@@ -1477,8 +1551,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 result = 1;
                 error = "boot exception: " + t;
             }
+            if (!error.isEmpty()) fatalErrorSeen = true;
             String resultName = bootResultName(result);
             boolean ok = result == 0;
+            if (ok) FixtureEvidence.onBootSucceeded();
             JSONObject f = new JSONObject();
             try {
                 f.put("kind", "game");
@@ -1487,9 +1563,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 f.put("result_name", resultName);
                 f.put("ok", ok);
                 if (!error.isEmpty()) f.put("error", error);
+                putLaunchIdentity(f);
             } catch (Throwable ignored) {
             }
             GateLog.event("boot", f);
+            if (!ok) FixtureEvidence.onRunEnded();
             if (!error.isEmpty()) lastGameError = error;
             final int resF = result;
             final String errF = error;
