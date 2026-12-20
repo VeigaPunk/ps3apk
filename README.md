@@ -61,9 +61,9 @@ cadence; the measured Hz is evidence only after reports arrive.
 Direct mode is independent of the existing Android `InputDevice` path and the touch overlay: with
 the checkbox off (or USB unavailable), standard gamepad input and touch work as before. While
 active, direct digital bits OR with standard/touch buttons, triggers take the maximum, and direct
-sticks are used unless the touch overlay is steering that stick; direct sticks use 0.08 left /
-0.06 right centre deadzones (the right-stick 0.06 deadzone also applies to the standard Android
-right-stick path). Direct input is gated to a focused, active running game (state 3) with the
+sticks are used unless the touch overlay is steering that stick; direct sticks use the same
+0.08 centre deadzone as the standard Android stick path. Direct input is gated to a focused,
+active running game (state 3) with the
 setup panel hidden; standard Android key/motion handling is unchanged. Pending direct digital
 transitions are flushed when direct state clears so a queued press cannot replay after detach, and
 non-direct/touch holds stay visible. Direct state is cleared on timeout, error, detach, disable,
@@ -124,12 +124,12 @@ Synthetic parser tests (no JUnit/runtime dependency):
     java -cp "build/ds5-usb-test:$ANDROID_HOME/platforms/android-36/android.jar" \
       com.armsx3.DualSenseUsbParserTest
 
-Expected output: `DualSenseUsbParserTest OK (146 checks)`. The tests cover the 64-byte neutral
+Expected output: `DualSenseUsbParserTest OK (142 checks)`. The tests cover the 64-byte neutral
 report, stick/trigger byte mappings, all eight hat directions, centre/null hats, face/shoulder/
 menu/PS/Edge-ignore bits, pad-state masks, wrong report IDs and lengths, trailing buffer bytes,
 null/negative cases, and nominal/cadence classification (including that bInterval=1 text
-distinguishes 125 us from 1 ms without advertising an unobserved 8000 Hz rate), plus left 0.08 /
-right 0.06 stick-deadzone boundaries.
+distinguishes 125 us from 1 ms without advertising an unobserved 8000 Hz rate), plus the 0.08
+stick-deadzone boundary.
 
 Physical caveat: this change was built and tested with synthetic reports only; no physical
 DualSense was attached to the build environment, so connectivity, real poll cadence, and any

@@ -59,7 +59,6 @@ public final class PadState {
 
     private static final int TRIGGER_THRESHOLD = 128;
     private static final float STICK_DEADZONE = 0.08f;
-    private static final float RIGHT_STICK_DEADZONE = 0.06f;
     private static final float TRIGGER_DEADZONE = 0.05f;
     private static final long TRANSITION_MIN_MS = 40L;
     private static final int TRANSITION_MAX_PENDING = 8;
@@ -263,17 +262,17 @@ public final class PadState {
             if (v != physLy) { physLy = v; changed = true; }
         }
         if (hasAxis(event, MotionEvent.AXIS_RX)) {
-            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_RX), RIGHT_STICK_DEADZONE);
+            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_RX), STICK_DEADZONE);
             if (v != physRx) { physRx = v; changed = true; }
         } else if (hasAxis(event, MotionEvent.AXIS_Z)) {
-            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_Z), RIGHT_STICK_DEADZONE);
+            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_Z), STICK_DEADZONE);
             if (v != physRx) { physRx = v; changed = true; }
         }
         if (hasAxis(event, MotionEvent.AXIS_RY)) {
-            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_RY), RIGHT_STICK_DEADZONE);
+            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_RY), STICK_DEADZONE);
             if (v != physRy) { physRy = v; changed = true; }
         } else if (hasAxis(event, MotionEvent.AXIS_RZ)) {
-            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_RZ), RIGHT_STICK_DEADZONE);
+            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_RZ), STICK_DEADZONE);
             if (v != physRy) { physRy = v; changed = true; }
         }
 
@@ -323,8 +322,8 @@ public final class PadState {
             int lx, int ly, int rx, int ry, int l2, int r2) {
         int dlx = deadzoneStickByte(lx, STICK_DEADZONE);
         int dly = deadzoneStickByte(ly, STICK_DEADZONE);
-        int drx = deadzoneStickByte(rx, RIGHT_STICK_DEADZONE);
-        int dry = deadzoneStickByte(ry, RIGHT_STICK_DEADZONE);
+        int drx = deadzoneStickByte(rx, STICK_DEADZONE);
+        int dry = deadzoneStickByte(ry, STICK_DEADZONE);
         int dl2 = clampByte(l2);
         int dr2 = clampByte(r2);
         boolean changed = !directActive || directD1 != digital1 || directD2 != digital2

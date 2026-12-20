@@ -262,14 +262,6 @@ public final class DualSenseUsbParserTest {
                 "left stick -10 raw units snaps to centre at 0.08");
         check(PadState.deadzoneStickByte(117, 0.08f) == 117,
                 "left stick -11 raw units survives 0.08 deadzone");
-        check(PadState.deadzoneStickByte(121, 0.06f) == 128,
-                "right stick -7 raw units snaps to centre at 0.06");
-        check(PadState.deadzoneStickByte(120, 0.06f) == 120,
-                "right stick -8 raw units survives 0.06 deadzone");
-        check(PadState.deadzoneStickByte(135, 0.06f) == 128,
-                "right stick +7 raw units snaps to centre at 0.06");
-        check(PadState.deadzoneStickByte(136, 0.06f) == 136,
-                "right stick +8 raw units survives 0.06 deadzone");
     }
 
     private static void testNominalAndCadenceReporting() {
