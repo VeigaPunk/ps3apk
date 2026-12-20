@@ -1,0 +1,18 @@
+/*
+ * Dynamic symbols libarmsx3-core.so exposes.
+ *
+ * The shell dlopen()s the core and resolves only the _armsx3_* entry points
+ * (plus JNI hooks) with dlsym(). Recompiled guest code is linked through the
+ * emulator's own address tables, never by host symbol name, so nothing else
+ * needs to be visible. Keeping the rest local lets the linker drop the dynamic
+ * symbol/string tables for them, bind internal calls directly and discard code
+ * that was only kept alive by being exported.
+ */
+{
+  global:
+    _armsx3_*;
+    JNI_On*;
+    Java_*;
+  local:
+    *;
+};

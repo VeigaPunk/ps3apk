@@ -99,6 +99,16 @@ add_library(armsx3-core SHARED
 # by soname.
 set_target_properties(armsx3-core PROPERTIES OUTPUT_NAME armsx3-core)
 
+# Export only what the shell resolves (see armsx3-core.exports). The directory-scope
+# --exclude-libs in buildfiles/cmake/ConfigureCompiler.cmake never reaches this link,
+# which left every symbol of every static library in the dynamic symbol table.
+set(ARMSX3_CORE_EXPORTS ${CMAKE_CURRENT_SOURCE_DIR}/armsx3-core.exports)
+target_link_options(armsx3-core PRIVATE
+    "-Wl,--version-script=${ARMSX3_CORE_EXPORTS}"
+    # __start_/__stop_ section markers are linker-defined and ignore the version script.
+    "-Wl,-z,start-stop-visibility=hidden")
+set_property(TARGET armsx3-core APPEND PROPERTY LINK_DEPENDS ${ARMSX3_CORE_EXPORTS})
+
 # The core's operator new and delete use mimalloc (MIT): LLVM's small blocks filled Android's
 # 65,530-mapping cap through scudo while compiling with 8 workers. See src/armsx3-mimalloc.cpp.
 # static.c is mimalloc's whole allocator in one unit; it does not replace malloc. Huge pages stay
