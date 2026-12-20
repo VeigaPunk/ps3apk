@@ -38,10 +38,135 @@ python3 tools/evolve/evolve.py unblock \
 zero attempts). `--config` optionally supplies
 `{"schema": "ps3apk.evolve.config.v1", "axes": [{"id", "max_attempts"}, ...]}`;
 axis ids, evidence rungs, and metric roles are pinned in the registry
-(`frame_pacing`, `input_latency`, `thermal`), callers only reorder and bound
-them. Unknown axis ids are BLOCKED (`UNKNOWN_AXIS`). Candidate JSON is
+(`frame_pacing`, `input_latency`, `thermal`, `apk_size`, `core_size`,
+`symbol_surface`, `dependency_surface`, `dependency_audit`, `cold_start`),
+callers only reorder and bound them. `frame_pacing` stays first in
+`DEFAULT_CONFIG`; the six leanness axes are appended after the existing three.
+Unknown axis ids are BLOCKED (`UNKNOWN_AXIS`). Candidate JSON is
 `{"axis": "<id>", "metrics": {...}}`; baseline defaults to
 `state.baseline_metrics`, or `--baseline` supplies a metrics JSON directly.
+
+## Leanness metrics, axes, and guards
+
+The registry tracks 15 required metrics: the six existing performance metrics
+plus nine leanness/guard metrics collected by `tools/evolve/collect_metrics.py`.
+
+| Metric | Unit | Direction | Role | Source |
+|---|---|---|---|---|
+| `apk_bytes` | bytes (int) | `min` | target of `apk_size` | `Path(apk).stat().st_size` |
+| `core_bytes` | bytes (int) | `min` | target of `core_size` | ZIP_STORED APK entry `lib/arm64-v8a/libarmsx3-core.so`, cross-checked with the core file size |
+| `exported_symbols` | count (int) | `min` | target of `symbol_surface` | defined (`st_shndx != 0`) GLOBAL/WEAK symbols in core `.dynsym` |
+| `third_party_components` | count (int) | `min` | target of `dependency_surface` | audit `matrix` entries with `effective is true` |
+| `dependency_audit_errors` | count (int) | `min` | target of `dependency_audit` | `len(summary.invariants_failed_errors) + summary.blocked_count` |
+| `cold_start_ms` | ms (float) | `min` | target of `cold_start` | median of `coldstart.json` `samples_ms` or logcat `Displayed` samples |
+| `armsx3_api_symbols` | count (int) | `max` | guard | defined GLOBAL/WEAK `.dynsym` names starting with `_armsx3_` |
+| `gate_rungs_passed` | count (int) | `max` | guard | verdict rungs with `status == "PASS"` |
+| `gate_release_eligible` | 0/1 (int) | `max` | guard | verdict `release_eligible` (`1` for `true`, `0` for `false`) |
+
+Six single-target axes are appended after the existing three (`frame_pacing`
+stays first in `DEFAULT_CONFIG`):
+
+| Axis | Evidence rungs | Target metric | Protected metrics |
+|---|---|---|---|
+| `apk_size` | `[]` | `apk_bytes` | the other 14 metrics (six perf + five other leanness + three guards) |
+| `core_size` | `[]` | `core_bytes` | the other 14 metrics |
+| `symbol_surface` | `[]` | `exported_symbols` | the other 14 metrics |
+| `dependency_surface` | `[]` | `third_party_components` | the other 14 metrics |
+| `dependency_audit` | `[]` | `dependency_audit_errors` | the other 14 metrics |
+| `cold_start` | `["G1.installed_launch"]` | `cold_start_ms` | the other 14 metrics |
+
+Single-target axes avoid multi-target masking: evaluation rejects only
+*protected* regressions, so with two targets a worsened target could be hidden
+by an improved one. Each leanness axis protects every other registry metric,
+and the existing `frame_pacing`, `input_latency`, and `thermal` axes now also
+protect the six leanness targets and three guards, so a performance win that
+grows the APK/core, drops API symbols, or regresses gate results is rejected
+(`PROTECTED_REGRESSION`).
+
+Guard semantics:
+
+- `armsx3_api_symbols` prevents shrinking the `_armsx3_*` public API while
+  minimizing `exported_symbols`; removing a `_armsx3_*` export is a protected
+  regression.
+- `gate_rungs_passed` and `gate_release_eligible` prevent keeping a smaller
+  build whose gate results got worse (for example when `next` evaluates a
+  `FAIL` verdict). They are scalar guards: equal counts/flags do not prove the
+  same set of rungs passed. Strict rung-set equivalence requires a `PASS`
+  baseline or a stricter gate comparison.
+- `gate_release_eligible` is emitted as integer `0`/`1`, never a JSON boolean,
+  because metric evaluation rejects booleans.
+
+Baseline migration: baselines captured before these metrics existed contain
+only the original six performance metrics. Because every protected metric is
+required, old baselines return `BLOCKED` / `MISSING_METRIC_EVIDENCE` until a
+fresh full 15-metric baseline is collected with the collector below.
+
+## Metric collector (`tools/evolve/collect_metrics.py`)
+
+`collect_metrics.py` is an executable Python 3 script that uses only the
+standard library (`argparse`, `json`, `math`, `re`, `statistics`, `struct`,
+`sys`, `zipfile`, `hashlib`, `pathlib`). It runs no subprocess, performs no
+network access, reads no wall clock, and requires every input path explicitly:
+
+```sh
+python3 tools/evolve/collect_metrics.py \
+  --apk /path/to/app.apk \
+  --core /path/to/libarmsx3-core.so \
+  --audit /path/to/audit.json \
+  --verdict /path/to/verdict.json \
+  --evidence /path/to/cold-evidence \
+  --out /fast/scratch/my-evolve-run/metrics.json
+```
+
+Output is written deterministically as
+`json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"` with
+shape `{"axis": "leanness", "metrics": {...}}` containing exactly the nine
+metrics listed above (finite int/float values, no booleans, no extra keys).
+No output file is written when any validation fails.
+
+Evidence rules:
+
+- `apk_bytes` / `core_bytes`: `apk_bytes` is the APK file size; if
+  `verdict.identity.apk_sha256` is a non-empty string, the APK SHA-256 is
+  verified case-insensitively. `core_bytes` requires APK entry
+  `lib/arm64-v8a/libarmsx3-core.so` with `compress_type == 0` (`ZIP_STORED`)
+  and cross-checks `file_size` against `--core`.
+- `exported_symbols` / `armsx3_api_symbols`: pure-Python ELF64 little-endian
+  parse of `--core` (validates magic, class `2`, data `1`), reading only the
+  header, section headers, `.dynsym`, and linked `.dynstr` slices. Defined
+  (`st_shndx != 0`) GLOBAL/WEAK symbols are counted; `armsx3_api_symbols`
+  counts those whose NUL-terminated name starts with `_armsx3_`.
+- `third_party_components` / `dependency_audit_errors`: audit JSON must be an
+  object with `schema == "armsx3-deps-audit/1"`, a `matrix` list, and a
+  `summary` object. `third_party_components` counts `matrix` entries with
+  `effective is True`; `dependency_audit_errors` is
+  `len(summary.invariants_failed_errors) + summary.blocked_count` with type
+  checks (list, non-negative non-bool int).
+- `cold_start_ms`: prefers `coldstart.json` (the `--evidence` file itself when
+  named `coldstart.json`, or every `coldstart.json` recursively under an
+  evidence directory in sorted path order), combining non-empty `samples_ms`
+  lists of finite numbers and emitting their median. An invalid or empty
+  `coldstart.json` fails without falling back. Otherwise the collector scans
+  `logcat.txt` or `logcat*.txt` files recursively (or the single `--evidence`
+  file), matches `Displayed com\.armsx3/\.?MainActivity.*\+(\d+)ms` per line,
+  deduplicates identical matched raw lines across files, and emits the median
+  as a float. At least one sample is required.
+- `gate_rungs_passed` / `gate_release_eligible`: verdict JSON must be an
+  object with `schema == "ps3apk.gate.verdict.v1"` and a `rungs` object;
+  `gate_rungs_passed` counts rung results with `status == "PASS"` across all
+  groups. `release_eligible` must be a boolean and is emitted as int `0`/`1`.
+- Audit freshness: `audit.meta` must be an object with a string `root` and a
+  non-empty `input_sha256` object. Every listed input is re-hashed relative
+  to `root`; a missing file or hash mismatch fails with the stale input name.
+  `meta.generated_at` and `meta.git_head` are not checked. If inputs changed,
+  regenerate the committed audit (for example
+  `python3 tools/deps/audit/audit.py --root . --json tools/deps/audit/audit-lead.json --quiet`);
+  the currently committed copy's hashes may be stale.
+
+Exit codes: `0` on success; `2` on missing or invalid evidence, unreadable
+paths, malformed JSON/ELF/zip data, or CLI argument errors, with a concise
+error on stderr and no traceback. The collector never emits default `0`
+metrics for missing evidence. Identical inputs produce byte-identical output.
 
 ## `unblock` blocker classification
 
@@ -57,7 +182,8 @@ unknown codes are never dropped. Pinned class precedence:
    `RPCN_PSN_MISREPRESENTATION`, `FALSE_INTEROP_CLAIM`, `THERMAL_SEVERE`
 5. `METRIC_AXIS`: non-PASS rung failure reasons referencing pinned metrics:
    `mean_fps`, `p99_frame_ms`, `pct_over_33_3ms` -> `frame_pacing`;
-   `input_to_photon_p95_ms` -> `input_latency`; `thermal_drift_pct` -> `thermal`
+   `input_to_photon_p95_ms` -> `input_latency`; `thermal_drift_pct` -> `thermal`;
+   `cold_start_ms` -> `cold_start`
 6. `UNCLASSIFIED`: any other finding code
 
 Each action has a deterministic `action_id` (`<class>:<code>:<scope>`), sorted
