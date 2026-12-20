@@ -199,6 +199,13 @@ endif()
 
 # SoundTouch
 add_subdirectory(SoundTouch EXCLUDE_FROM_ALL)
+if(TARGET soundtouch)
+	# Only the emulator's audio_resampler calls it; hidden visibility lets --gc-sections
+	# drop dead code and keeps its symbols out of the core's dynamic symbol table.
+	set_target_properties(soundtouch PROPERTIES
+		CXX_VISIBILITY_PRESET hidden
+		VISIBILITY_INLINES_HIDDEN YES)
+endif()
 
 # libevdev
 set(LIBEVDEV_TARGET 3rdparty_dummy_lib)
@@ -389,6 +396,11 @@ add_subdirectory(curl EXCLUDE_FROM_ALL)
 
 # MINIUPNP
 add_subdirectory(miniupnp EXCLUDE_FROM_ALL)
+if(TARGET libminiupnpc-static)
+	# miniupnpc is C; C_VISIBILITY_PRESET adds -fvisibility=hidden on GCC/Clang.
+	set_target_properties(libminiupnpc-static PROPERTIES
+		C_VISIBILITY_PRESET hidden)
+endif()
 
 # RTMIDI
 add_subdirectory(rtmidi EXCLUDE_FROM_ALL)
