@@ -33,10 +33,14 @@ Running the emulator requires a user-supplied PS3 firmware update
 a PSN password for RPCN.
 
 The shell exposes RPCN host credentials plus a Network section for the core's
-`DNS address`, `IP swap list` (`host=ip&&host2=ip2`) and `Internet enabled`
-settings. These values are written to `config.yml` and applied on the next
-boot; they do not make RPCN support MW2 or Black Ops, and title connectivity
-still requires its own verified backend and evidence.
+`DNS address`, `IP swap list` (`host=ip&&host2=ip2`), `Internet enabled`,
+`UPNP Enabled`, `Bind address`, `PSN status` (`Disconnected`, `Simulated` or
+`RPCN`) and `PSN Country` (two-letter code such as `us`) settings. These values
+are written to `config.yml` and applied on the next boot; a `PSN status` other
+than `Disconnected` needs `Internet enabled` (`Connected`), because the core
+resets it to `Disconnected` at boot otherwise. They do not make RPCN support
+MW2 or Black Ops, and title connectivity still requires its own verified
+backend and evidence.
 
 ## Build
 

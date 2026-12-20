@@ -28,12 +28,14 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import android.window.OnBackInvokedDispatcher;
 
@@ -48,6 +50,7 @@ import org.json.JSONObject;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
@@ -61,6 +64,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             "Custom RPCN server and saved host entries are supported. "
                     + "Use Network below for DNS and IP swap overrides (saved to config.yml; applied on next boot). "
                     + "Save config stores host/NPID/token/IPv6; Sign in (test) derives and saves the password.";
+    // Matches the core's Net@@PSN status enum strings (system_config_types.cpp).
+    private static final String[] PSN_STATUS_OPTIONS = {"Disconnected", "Simulated", "RPCN"};
     private static final long POLL_MS = 500L;
     private static final long FRAME_MS = 1000L;
     private static final long INPUT_MOTION_MIN_MS = 50L;
@@ -91,6 +96,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private EditText netDns;
     private EditText netSwap;
     private CheckBox netEnabled;
+    private CheckBox netUpnp;
+    private EditText netBind;
+    private Spinner netPsnStatus;
+    private EditText netCountry;
     private TextView netStatusView;
     private EditText serverDesc;
     private EditText serverHost;
@@ -981,8 +990,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
         add(content, section("Network"), 18);
         add(content, label(
-                "DNS and IP swap overrides are written to config.yml and applied on the next boot. "
-                        + "IP swap syntax: host=ip&&host2=ip2.",
+                "Network settings are written to config.yml and applied on the next boot. "
+                        + "IP swap syntax: host=ip&&host2=ip2. PSN status other than Disconnected "
+                        + "needs Internet enabled (Connected), or the core resets it to Disconnected on boot.",
                 12, Color.LTGRAY, false), 2);
         netDns = edit("DNS address (e.g. 8.8.8.8)",
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
@@ -993,6 +1003,35 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         netEnabled.setText("Internet enabled (Connected)");
         netEnabled.setTextColor(Color.WHITE);
         add(content, netEnabled, 4);
+        netUpnp = new CheckBox(this);
+        netUpnp.setText("UPnP enabled");
+        netUpnp.setTextColor(Color.WHITE);
+        add(content, netUpnp, 4);
+        netBind = edit("Bind address (e.g. 0.0.0.0)", InputType.TYPE_CLASS_TEXT);
+        add(content, netBind, 4);
+        add(content, label("PSN status", 12, Color.WHITE, false), 4);
+        netPsnStatus = new Spinner(this);
+        ArrayAdapter<String> psnAdapter = new ArrayAdapter<String>(
+                this, android.R.layout.simple_spinner_item, PSN_STATUS_OPTIONS) {
+            @Override
+            public View getView(int position, View convertView, ViewGroup parent) {
+                TextView v = (TextView) super.getView(position, convertView, parent);
+                v.setTextColor(Color.WHITE);
+                return v;
+            }
+
+            @Override
+            public View getDropDownView(int position, View convertView, ViewGroup parent) {
+                TextView v = (TextView) super.getDropDownView(position, convertView, parent);
+                v.setTextColor(Color.WHITE);
+                return v;
+            }
+        };
+        psnAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        netPsnStatus.setAdapter(psnAdapter);
+        add(content, netPsnStatus, 2);
+        netCountry = edit("PSN Country (2-letter code, e.g. us)", InputType.TYPE_CLASS_TEXT);
+        add(content, netCountry, 4);
         add(content, button("Save network settings", v -> onNetworkSaveClicked()), 6);
         netStatusView = label("", 12, Color.WHITE, false);
         add(content, netStatusView, 6);
@@ -1509,6 +1548,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void refreshNetworkFromCore() {
+        refreshNetworkFromCore(false);
+    }
+
+    private void refreshNetworkFromCore(boolean savedNotice) {
         if (!coreReady()) {
             postUi(() -> {
                 if (netStatusView != null) {
@@ -1517,20 +1560,23 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             });
             return;
         }
-        String dnsJson = "";
-        String swapJson = "";
-        String netJson = "";
+        final String dns = settingsGetSafe("Net@@DNS address");
+        final String swap = settingsGetSafe("Net@@IP swap list");
+        final String net = settingsGetSafe("Net@@Internet enabled");
+        final String upnp = settingsGetSafe("Net@@UPNP Enabled");
+        final String bind = settingsGetSafe("Net@@Bind address");
+        final String psn = settingsGetSafe("Net@@PSN status");
+        final String country = settingsGetSafe("Net@@PSN Country");
+        postUi(() -> applyNetworkState(dns, swap, net, upnp, bind, psn, country, savedNotice));
+    }
+
+    private static String settingsGetSafe(String path) {
         try {
-            dnsJson = safe(NativeBridge.settingsGet("Net@@DNS address"));
-            swapJson = safe(NativeBridge.settingsGet("Net@@IP swap list"));
-            netJson = safe(NativeBridge.settingsGet("Net@@Internet enabled"));
+            return safe(NativeBridge.settingsGet(path));
         } catch (Throwable t) {
             Log.w(TAG, "Network settings probe failed: " + t);
+            return "";
         }
-        final String dns = dnsJson;
-        final String swap = swapJson;
-        final String net = netJson;
-        postUi(() -> applyNetworkState(dns, swap, net));
     }
 
     private static String settingsValue(String json) {
@@ -1543,18 +1589,60 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         }
     }
 
-    private void applyNetworkState(String dnsJson, String swapJson, String netJson) {
+    private static boolean settingsBool(String json, boolean fallback) {
+        if (json == null || json.isEmpty()) return fallback;
+        try {
+            JSONObject o = new JSONObject(json);
+            if (!o.has("value")) return fallback;
+            return o.optBoolean("value", fallback);
+        } catch (Throwable ignored) {
+            return fallback;
+        }
+    }
+
+    private static void selectSpinnerItem(Spinner spinner, String value) {
+        if (spinner == null || value == null || value.isEmpty()) return;
+        if (!(spinner.getAdapter() instanceof ArrayAdapter)) return;
+        ArrayAdapter<?> adapter = (ArrayAdapter<?>) spinner.getAdapter();
+        for (int i = 0; i < adapter.getCount(); i++) {
+            if (value.equals(String.valueOf(adapter.getItem(i)))) {
+                if (spinner.getSelectedItemPosition() != i) spinner.setSelection(i);
+                return;
+            }
+        }
+    }
+
+    private void applyNetworkState(String dnsJson, String swapJson, String netJson,
+            String upnpJson, String bindJson, String psnJson, String countryJson,
+            boolean savedNotice) {
         if (netStatusView == null) return;
         String dns = settingsValue(dnsJson);
         String swap = settingsValue(swapJson);
         String internet = settingsValue(netJson);
+        boolean upnp = settingsBool(upnpJson, false);
+        String bind = settingsValue(bindJson);
+        String psn = settingsValue(psnJson);
+        String country = settingsValue(countryJson);
         if (netDns != null && !dns.isEmpty()) netDns.setText(dns);
         if (netSwap != null) netSwap.setText(swap);
         if (netEnabled != null) netEnabled.setChecked("Connected".equals(internet));
-        netStatusView.setText("Network: " + (internet.isEmpty() ? "unknown" : internet)
+        if (netUpnp != null && !upnpJson.isEmpty()) netUpnp.setChecked(upnp);
+        if (netBind != null && !bind.isEmpty()) netBind.setText(bind);
+        if (netPsnStatus != null) selectSpinnerItem(netPsnStatus, psn);
+        if (netCountry != null && !country.isEmpty()) netCountry.setText(country);
+        String upnpText = upnpJson.isEmpty() ? "unknown" : (upnp ? "on" : "off");
+        String summary = "Network: " + (internet.isEmpty() ? "unknown" : internet)
+                + " · UPnP " + upnpText
+                + " · Bind " + (bind.isEmpty() ? "(default)" : bind)
+                + " · PSN " + (psn.isEmpty() ? "unknown" : psn)
+                + (country.isEmpty() ? "" : " (" + country + ")")
                 + " · DNS " + (dns.isEmpty() ? "(default)" : dns)
                 + " · IP swaps " + (swap.isEmpty() ? "0" : swap.split("&&").length)
-                + " (next boot)");
+                + " (next boot)";
+        if (savedNotice) {
+            summary = "Network settings saved. Restart the game for changes to take effect. " + summary;
+        }
+        netStatusView.setText(summary);
     }
 
     private void setNetworkStatusText(String text) {
@@ -1569,28 +1657,63 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final String dns = netDns != null ? netDns.getText().toString().trim() : "";
         final String swap = netSwap != null ? netSwap.getText().toString().trim() : "";
         final boolean internet = netEnabled != null && netEnabled.isChecked();
+        final boolean upnp = netUpnp != null && netUpnp.isChecked();
+        final String bind = netBind != null ? netBind.getText().toString().trim() : "";
+        final String psn = netPsnStatus != null && netPsnStatus.getSelectedItem() != null
+                ? String.valueOf(netPsnStatus.getSelectedItem()) : PSN_STATUS_OPTIONS[0];
+        final String country = netCountry != null
+                ? netCountry.getText().toString().trim().toLowerCase(Locale.ROOT) : "";
+        if (bind.isEmpty() || bind.matches(".*\\s.*")) {
+            setNetworkStatusText("Network settings not saved: Bind address must be a non-empty "
+                    + "address without spaces (e.g. 0.0.0.0).");
+            return;
+        }
+        if (!country.matches("[a-z]{2}")) {
+            setNetworkStatusText("Network settings not saved: PSN Country must be a 2-letter code (e.g. us).");
+            return;
+        }
         setNetworkStatusText("Saving network settings…");
         workerExecute(() -> {
-            boolean ok = true;
+            List<String> failed = new ArrayList<>();
             String err = "";
             try {
-                ok &= NativeBridge.settingsSet("Net@@DNS address", JSONObject.quote(dns));
-                ok &= NativeBridge.settingsSet("Net@@IP swap list", JSONObject.quote(swap));
-                ok &= NativeBridge.settingsSet("Net@@Internet enabled",
-                        JSONObject.quote(internet ? "Connected" : "Disconnected"));
+                if (!NativeBridge.settingsSet("Net@@DNS address", JSONObject.quote(dns))) {
+                    failed.add("DNS address");
+                }
+                if (!NativeBridge.settingsSet("Net@@IP swap list", JSONObject.quote(swap))) {
+                    failed.add("IP swap list");
+                }
+                if (!NativeBridge.settingsSet("Net@@Internet enabled",
+                        JSONObject.quote(internet ? "Connected" : "Disconnected"))) {
+                    failed.add("Internet enabled");
+                }
+                if (!NativeBridge.settingsSet("Net@@UPNP Enabled", upnp ? "true" : "false")) {
+                    failed.add("UPNP Enabled");
+                }
+                if (!NativeBridge.settingsSet("Net@@Bind address", JSONObject.quote(bind))) {
+                    failed.add("Bind address");
+                }
+                if (!NativeBridge.settingsSet("Net@@PSN status", JSONObject.quote(psn))) {
+                    failed.add("PSN status");
+                }
+                if (!NativeBridge.settingsSet("Net@@PSN Country", JSONObject.quote(country))) {
+                    failed.add("PSN Country");
+                }
             } catch (Throwable t) {
-                ok = false;
                 err = String.valueOf(t);
             }
-            final boolean saved = ok;
+            final boolean saved = err.isEmpty() && failed.isEmpty();
             final String failure = err;
+            final String failedList = String.join(", ", failed);
             postUi(() -> {
                 if (saved) {
-                    setNetworkStatusText("Network settings saved. Restart the game for changes to take effect.");
-                    refreshNetworkFromCore();
+                    refreshNetworkFromCore(true);
                 } else {
-                    setNetworkStatusText("Network settings not saved"
-                            + (failure.isEmpty() ? " (stop the running game and retry)." : ": " + failure));
+                    String msg = "Network settings not saved";
+                    if (!failedList.isEmpty()) msg += " (" + failedList + ")";
+                    if (!failure.isEmpty()) msg += ": " + failure;
+                    else msg += " (stop the running game and retry).";
+                    setNetworkStatusText(msg);
                 }
             });
         });
