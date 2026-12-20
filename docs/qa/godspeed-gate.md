@@ -17,9 +17,9 @@
 | `installed_launch` | L0 | APK 安装并冷启动到应用界面；精确 APK SHA-256 校验 |
 | `legal_fixture` | L1 / G1.1-G1.8 | 合法固件与自制程序 fixture 检查；仅合法内容，不含专有游戏/密钥 |
 
-### 2.2 G2 多人模式（按标题独立：`mw2`、`bo1`）
+### 2.2 G2 多人模式（按标题独立：`MW2`、`BO1`）
 
-以下 9 个 rung 对 `mw2` 与 `bo1` 各自独立报告，禁止合并：
+以下 9 个 rung 对 `MW2` 与 `BO1` 各自独立报告，禁止合并：
 
 | Rung ID | R26 | 说明 |
 | --- | --- | --- |
@@ -47,14 +47,16 @@ evidence/<run_id>/
   g2/<title>/<rung>/clientB/...
 ```
 
-- `<title>` 取值：`mw2`、`bo1`。
+- `<title>` 取值：`MW2`、`BO1`。
 - `hashes.sha256` 列出 bundle 内全部 artifact 的 SHA-256；任何缺失、截断或哈希不符的 artifact 必须判为 FAIL/BLOCKED。
 - `manifest.json` 必须声明：
-  - `run_id`、`apk_sha256`（精确 APK SHA-256）、`source_commit`；
-  - `firmware`：`version` 与 `sha256`（合法固件）；
-  - `titles`：每个标题（`mw2`、`bo1`）的 `title_id`、`media`、`app_ver`、`update_sha256`、`eboot_sha256`；
-  - `device`：`hardware_class: physical|avd`、设备型号与系统构建；
-  - 各 rung 的 artifact 路径、状态与对应 `gate_events.jsonl`。
+  - `gate_version: "1.0"`、`run_id`、`apk_sha256`（精确 APK SHA-256）、`source_commit`；
+  - `firmware`：`version`（仅 `4.93`）与 `sha256`（合法固件）；
+  - `clients`：`A` 与 `B` 两个独立客户端，各含 `device`（`hardware_class: physical|avd|emulator`、`model`、`serial_hash`、`abi: arm64-v8a`、`os`）与 `account_hash`，两端的序列号/账号哈希必须不同；
+  - `backend`：`type`（`RPCN|PSN|custom`）与 `server_config_sha256`；RPCN 后端不得声明 PSN 或与真实 PS3 互通；
+  - `titles`：`MW2` 与 `BO1` 各自声明 `title_id`（固定允许集合）、`media`（`disc`/`digital`）、`app_ver`（MW2 `01.14`、BO1 `01.13`）、`update_sha256`、`eboot_sha256`、`module`（BO1 必须为 `t5mp_ps3f.self`），以及与顶层一致的 `apk_sha256` 与 `source_commit`；
+  - `redaction`：`verified: true` 与非空 `method`；
+  - 每个标题另有 `g2/<title>/run_identity.json`，其中的 `apk_sha256` / `source_commit` / `title_id` 必须与 manifest 一致。
 - 缺失 artifact 时 runner 输出 FAIL/BLOCKED 状态并拒绝 PASS；不得以默认值或推断补齐。
 
 ## 4. `gate_events.jsonl` Schema
@@ -114,10 +116,11 @@ python3 tools/gate/run_gate.py --evidence evidence/<run_id> --apk <apk> --json
 ### 8.2 Release guard
 
 ```bash
-python3 scripts/release/guard.py --verdict <verdict.json> --action remote|release
+python3 scripts/release/guard.py --verdict <verdict.json> --action remote|release --apk <apk> --source-commit <40-hex> --json
 ```
 
-- 任何 gate 未 PASS 时拒绝并退出非 0。
+- 任何 gate 未 PASS（包括无 verdict）时拒绝并退出非 0；`--action release` 只有在全部 rung PASS 且 `--apk` 哈希与 `--source-commit` 匹配 verdict identity 时才返回 0（仅本地就绪判定）。
+- `--action remote` 永久拒绝（退出 3）。
 - 绝不网络上传、不调用 `push`/`gh`/`curl`。
 
 ### 8.3 其他检查命令
@@ -139,23 +142,23 @@ TMPDIR=/fast/scratch/ps3-android-tower/gate-w2/tmp python3 -m unittest tools/aud
 | --- | --- | --- | --- | --- |
 | G1 | - | `installed_launch` | OPEN/BLOCKED | 无实体 ARM64 设备 |
 | G1 | - | `legal_fixture` | OPEN/BLOCKED | 无合法固件/自制程序证据 |
-| G2 | mw2 | `menu` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | mw2 | `login` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | mw2 | `lobby` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | mw2 | `two_peers` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | mw2 | `matchmaking` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | mw2 | `synchronized_multiplayer` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | mw2 | `sustained` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | mw2 | `reconnect` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | mw2 | `save_pause_exit` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | bo1 | `menu` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | bo1 | `login` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | bo1 | `lobby` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | bo1 | `two_peers` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | bo1 | `matchmaking` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | bo1 | `synchronized_multiplayer` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | bo1 | `sustained` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | bo1 | `reconnect` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
-| G2 | bo1 | `save_pause_exit` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | MW2 | `menu` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | MW2 | `login` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | MW2 | `lobby` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | MW2 | `two_peers` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | MW2 | `matchmaking` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | MW2 | `synchronized_multiplayer` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | MW2 | `sustained` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | MW2 | `reconnect` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | MW2 | `save_pause_exit` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | BO1 | `menu` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | BO1 | `login` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | BO1 | `lobby` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | BO1 | `two_peers` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | BO1 | `matchmaking` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | BO1 | `synchronized_multiplayer` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | BO1 | `sustained` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | BO1 | `reconnect` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
+| G2 | BO1 | `save_pause_exit` | OPEN/BLOCKED | 无实体 ARM64 设备、无游戏/固件/账号证据 |
 
 当前无 verdict；release guard 必须拒绝所有 release/remote 请求。

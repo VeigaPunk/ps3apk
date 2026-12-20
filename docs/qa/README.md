@@ -12,8 +12,8 @@
 | --- | --- | --- |
 | 禁止内容审计 | `tools/audit/scan_forbidden.py` | 扫描专有容器文件、签名私钥、硬编码主机标识、串流/伴随功能与第三方 SDK 集成引用 |
 | 合法 fixture 检查 | `fixtures/check_fixtures.py` | 校验合法固件/自制程序清单（`fixtures/legal/psl1ght_fc534dab.json`） |
-| Gate runner | `tools/gate/run_gate.py` | 读取 `evidence/<run_id>/manifest.json` 与 artifacts，输出 verdict JSON |
-| Release guard | `scripts/release/guard.py` | 在 gate 未全 PASS 时拒绝 release/remote；绝不发起网络上传 |
+| Gate runner | `tools/gate/run_gate.py` | 读取 `evidence/<run_id>/manifest.json` 与 artifacts，输出 verdict JSON；`--apk` 校验精确 APK SHA-256 |
+| Release guard | `scripts/release/guard.py` | 在 gate 未全 PASS 时拒绝 release/remote；`remote` 永久拒绝；绝不发起网络上传 |
 
 ## 审计基线策略
 
