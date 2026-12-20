@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "description": "Explicit, hash-pinned exceptions for files inherited from armsx3/base 5500d41. Each entry is matched by rule + repository-relative path + exact sha256. Any hash change or new file is reported. Project-owned paths must not be added here.",
+  "entries": [
+    {
+      "rule": "proprietary_blob",
+      "path": "bin/test/spurs_test.self",
+      "sha256": "d085bd3fd266c0ce69ed90bf549b78c9838bfa5b614152e0e307e1fa2b44c08a",
+      "reason": "RPCS3 upstream SPURS test binary (SCE\\x00 SELF magic), inherited unchanged from base 5500d41; legal test fixture, not firmware/game/license content."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": "CMakeLists.txt",
+      "sha256": "60a03a213597e42edcb63d526d007932ef95931457877745903dfbcd78c217ad",
+      "reason": "Inherited RPCS3 desktop build option USE_DISCORD_RPC (default OFF) wiring the upstream 3rdparty/discord-rpc submodule; not used by the Android product."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": ".gitmodules",
+      "sha256": "a278ca5e6732f54053e4fd92730367997172d2fcdffb9500d0431ae7619e8807",
+      "reason": "Inherited RPCS3 submodule declaration for upstream 3rdparty/discord-rpc; no proprietary SDK content."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": ".gitignore",
+      "sha256": "4fc8129a5e09cbcb832932345a662fa67ee66b441cba7d4a78431bedb2009b63",
+      "reason": "Inherited base ignore rules that exclude proprietary SDK artifact names; contains no SDK or integration code."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": "README.md",
+      "sha256": "7b6431b35f769fb9ba4ef2f98d9dbe39a1fed2286ef62b526a8c8d6c9f36e413",
+      "reason": "Inherited base README stating the proprietary social SDK is not redistributed; documentation only, no integration."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": "rpcs3.sln",
+      "sha256": "6768abad99cb43bb75054e0ba45656129756c057bfbdb2274fbb17c084717f11",
+      "reason": "Inherited RPCS3 Visual Studio solution referencing the upstream discord-rpc project; desktop-only, not part of the Android build."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": ".ci/build-linux.sh",
+      "sha256": "492a8ba3cf4e3dc225bf56fa7e76f34bc48fd4c41c5dbb49a05b8c7c918afca8",
+      "reason": "Inherited RPCS3 desktop CI script passing -DUSE_DISCORD_RPC=ON; not used by the Android product."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": ".ci/build-linux-aarch64.sh",
+      "sha256": "dc1c83dbd257fd186ee00d9aff88452c85a8568d7574fa26252653c1b4408789",
+      "reason": "Inherited RPCS3 desktop CI script passing -DUSE_DISCORD_RPC=ON; not used by the Android product."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": ".ci/build-mac.sh",
+      "sha256": "beedc0fb72c3fd9671c8f0aab90ef94b451d35bb98a2830f81158d21ab6f4aec",
+      "reason": "Inherited RPCS3 desktop CI script passing -DUSE_DISCORD_RPC=ON; not used by the Android product."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": ".ci/build-windows-clang.sh",
+      "sha256": "f4b4ad9a5d6a9e775e197f6098ee45f840ad72120d255711c1d491d12b62faf9",
+      "reason": "Inherited RPCS3 desktop CI script passing -DUSE_DISCORD_RPC=ON; not used by the Android product."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": ".github/CONTRIBUTING.md",
+      "sha256": "d206e41a82f3e7cac2f01c4386aee11dab8ee0f7e0c3bc36ab983656bf37511c",
+      "reason": "Inherited RPCS3 community contribution template linking the upstream community server; documentation only."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": ".github/ISSUE_TEMPLATE/1-regression-report.yml",
+      "sha256": "61e4559106c2ca38a207629f0036d897ffb095447480232a0617d2acc83c342d",
+      "reason": "Inherited RPCS3 issue template with upstream community link; documentation only."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": ".github/ISSUE_TEMPLATE/2-bug-report.yml",
+      "sha256": "c55e404bc69a199d8a471cbecdda9d64b18a828626806405121152f69963b543",
+      "reason": "Inherited RPCS3 issue template with upstream community link; documentation only."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": ".github/ISSUE_TEMPLATE/3-feature-request.yml",
+      "sha256": "720c31506033540a6cb9ac04620edf5e81ec93622b421cb17c9fafa870e8e3db",
+      "reason": "Inherited RPCS3 issue template with upstream community link; documentation only."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": ".github/ISSUE_TEMPLATE/4-advanced.md",
+      "sha256": "3e79419f4ee9325877de6d437b034b56b1989be9289e106858c2209ccf2444b9",
+      "reason": "Inherited RPCS3 issue template with upstream community link; documentation only."
+    },
+    {
+      "rule": "discord_or_proprietary_sdk",
+      "path": ".github/ISSUE_TEMPLATE/config.yml",
+      "sha256": "c60380811ce2b317684c0760151d1bcf018a7d7d3234a1ad6c2d75db68494682",
+      "reason": "Inherited RPCS3 issue template configuration with upstream community link; documentation only."
+    }
+  ]
+}
