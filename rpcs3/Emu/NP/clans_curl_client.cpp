@@ -1,6 +1,8 @@
 #include "stdafx.h"
 #include "Emu/NP/clans_http.h"
 
+#include <new>
+
 #include <curl/curl.h>
 
 LOG_CHANNEL(clan_log, "clans");
@@ -41,7 +43,6 @@ namespace clan::http
 
 		if (!handle->curl)
 		{
-			clan_log.error("curl_easy_init failed");
 			error = "curl_easy_init failed";
 			delete handle;
 			return nullptr;

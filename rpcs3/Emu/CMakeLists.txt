@@ -540,7 +540,9 @@ target_sources(rpcs3_emu PRIVATE
 )
 
 if(ANDROID)
-    target_sources(rpcs3_emu PRIVATE NP/clans_http.cpp)
+    target_sources(rpcs3_emu PRIVATE
+        NP/clans_http.cpp
+        NP/clans_http_parse.cpp)
 else()
     target_sources(rpcs3_emu PRIVATE NP/clans_curl_client.cpp)
 endif()
