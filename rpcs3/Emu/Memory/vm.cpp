@@ -1380,10 +1380,14 @@ namespace vm
 
 		for (u32 i = addr / 4096; i < addr / 4096 + size / 4096; i++)
 		{
-			if (g_pages[i].exchange(flags | page_allocated))
+			// All writers hold vm::writer_lock. Check and publish separately
+			// rather than relying on the upper bits of an 8-bit exchange return,
+			// which some ARM translation layers leave non-zero.
+			if (g_pages[i].load())
 			{
 				fmt::throw_exception("Concurrent access (addr=0x%x, size=0x%x, flags=0x%x, current_addr=0x%x)", addr, size, flags, i * 4096);
 			}
+			g_pages[i].release(flags | page_allocated);
 		}
 
 		range_lock->release(0);
