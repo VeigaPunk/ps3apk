@@ -540,10 +540,13 @@ struct MemoryManager1 : llvm::RTDyldMemoryManager
 
 		u64 newp = olda + sizea;
 
-#if defined(__APPLE__) && defined(ARCH_ARM64)
-		// Abort at the cause: past c_max_size a section would spill into a neighbouring carve or wrap over this unit.
+		// Allocating more than one region does not work for relocations, needs more robust solution.
+		// Past c_max_size, a section would spill into a neighbouring carve or wrap over the start
+		// of this unit (the returned address is taken % c_max_size); this applies to code and data.
 		if (newp > c_max_size)
 		{
+#if defined(__APPLE__) && defined(ARCH_ARM64)
+			// Abort at the cause: past c_max_size a section would spill into a neighbouring carve or wrap over this unit.
 			std::fprintf(stderr,
 				"A MemoryManager1 allocation would leave its unit: size=0x%llx align=0x%llx "
 				"pos=0x%llx would end at 0x%llx against a unit of 0x%llx bytes. Continuing would "
@@ -554,18 +557,9 @@ struct MemoryManager1 : llvm::RTDyldMemoryManager
 				static_cast<unsigned long long>(c_max_size));
 			std::fflush(stderr);
 			std::abort();
-		}
+#else
+			jit_out_of_memory(fmt::format("Out of memory (size=0x%x, align=0x%x)", size, align));
 #endif
-
-		if ((newp - 1) / c_max_size != (oldp - 1) / c_max_size)
-		{
-			constexpr usz num_of_allocations = 1;
-
-			if ((newp - 1) / c_max_size > num_of_allocations)
-			{
-				// Allocating more than one region does not work for relocations, needs more robust solution
-				jit_out_of_memory(fmt::format("Out of memory (size=0x%x, align=0x%x)", size, align));
-			}
 		}
 
 		// Update allocation counter
@@ -1839,6 +1833,8 @@ bool jit_compiler::try_add(std::unique_ptr<llvm::Module> _module, const std::str
 		m_engine->generateCodeForModule(ptr);
 	}, error))
 	{
+		// cache lives on this stack frame; do not leave the engine pointing at it.
+		m_engine->setObjectCache(nullptr);
 		m_poisoned = true;
 		return false;
 	}

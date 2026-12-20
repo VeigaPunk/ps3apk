@@ -1,6 +1,7 @@
 #include "stdafx.h"
 #include <charconv>
 #include "SPURecompiler.h"
+#include "SPUCompileClaim.h"
 
 // On Android the persistent SPU object cache is keyed on this file as the compiler sees it, along
 // with the other code that decides what SPU machine code comes out (android/spu_codegen_identity.py).
@@ -1968,7 +1969,7 @@ public:
 			// check and going to sleep (the two are separate atomics).
 			while (!add_loc->compiled)
 			{
-				if (add_loc->llvm_compile_state == 3)
+				if (add_loc->llvm_compile_state == spu_compile_claim_state::failed)
 				{
 					return nullptr;
 				}
@@ -1977,7 +1978,7 @@ public:
 				// waiting on `compiled` here is waiting forever -- state 2 is set after
 				// the publication it promises, so seeing it with nothing published means
 				// there is nothing to wait for.
-				if (add_loc->llvm_compile_state == 2)
+				if (add_loc->llvm_compile_state == spu_compile_claim_state::complete)
 				{
 					return nullptr;
 				}
@@ -1993,46 +1994,37 @@ public:
 		// again: the duplicate compile raced `compiled` publication and trampoline
 		// rebuilds (wedging SPURS bring-up on cold boots), and made up the majority
 		// of cold compilation work.
-		if (add_loc->llvm_compile_state.compare_and_swap(0, 1) != 0)
+		using claim_t = spu_compile_claim<atomic_t<u32>, atomic_wait_timeout>;
+		claim_t claim(add_loc->llvm_compile_state, atomic_wait_timeout{10'000'000});
+
+		switch (claim.claim())
 		{
-			// Bounded, like the duplicate wait above. An untimed wait on a claim is only
-			// as sound as every path the owner can leave by, and a waiter that misses the
-			// transition waits for the rest of the session -- SPURS brings all its kernels
-			// to the same block at once, so it is five threads, and the game sits polling
-			// for an SPU that will never answer.
-			while (add_loc->llvm_compile_state == 1)
-			{
-				add_loc->llvm_compile_state.wait(1, atomic_wait_timeout{10'000'000});
-			}
-
-			if (add_loc->llvm_compile_state == 2)
-			{
-				return add_loc->compiled;
-			}
-
-			// Owner failed (emulator stopping)
+		case claim_t::outcome::complete:
+			return add_loc->compiled;
+		case claim_t::outcome::failed:
 			return nullptr;
+		case claim_t::outcome::claimed:
+			break;
 		}
 
 		// Ensure waiters are released on every exit path: any return that leaves the
-		// state at "compiling" is a failure and must not strand them.
+		// state at "compiling" is a failure and must not strand them. State 3 is not
+		// terminal: an explicit retry (or a later call) can claim the item again.
 		struct claim_guard_t
 		{
+			claim_t& claim;
 			spu_item* item;
 
 			~claim_guard_t()
 			{
-				if (item && item->llvm_compile_state == 1)
+				if (claim.fail())
 				{
-					item->llvm_compile_state.release(3);
-					item->llvm_compile_state.notify_all();
-
 					// Also wake threads sleeping on `compiled` (the relocated-duplicate
 					// wait above); they re-check the failure state on wakeup.
 					item->compiled.notify_all();
 				}
 			}
-		} claim_guard{add_loc};
+		} claim_guard{claim, add_loc};
 
 		bool add_to_file = false;
 
@@ -4290,6 +4282,15 @@ public:
 				spu_log.error("[%s] Block '%s' of %s has no terminator (%s, %u instructions, %u predecessors); range 0x%x..0x%x, entry 0x%x; not compiled",
 					m_hash, bb.getName().str(), m_function->getName().str(), bb.empty() ? "empty" : bb.back().getOpcodeName(), static_cast<u32>(bb.size()),
 					static_cast<u32>(std::distance(llvm::pred_begin(&bb), llvm::pred_end(&bb))), start, end, m_entry);
+#ifdef ARCH_ARM64
+				if (g_spu_llvm_compile_context)
+				{
+					// This path rejects the IR before codegen, so without an error the caller
+					// would fall back to interpreting the block but never mark it failed, and
+					// the retryable claim state would recompile it on every entry.
+					g_spu_llvm_compile_context->llvm_error = fmt::format("Block at 0x%x has no terminator", m_entry);
+				}
+#endif
 				return nullptr;
 			}
 
@@ -5104,15 +5105,12 @@ public:
 				}
 			}
 
-			// Publish state 2 anyway, and do it before returning so the claim guard does not
-			// see state 1 and mark this item failed. Only the trampoline rebuild failed; the
-			// function itself compiled and is live in `compiled`. Reporting failure here would
-			// hand waiters a null for a function that exists, and state 3 is permanent -- the
-			// claim CAS(0 -> 1) can never succeed again, so the item would be stuck holding a
-			// valid pointer that nothing is allowed to use or replace. The trampoline is rebuilt
-			// again by the next block registered at this address.
-			add_loc->llvm_compile_state.release(2);
-			add_loc->llvm_compile_state.notify_all();
+			// Mark the claim complete anyway, before returning, so the claim guard does not
+			// record a failure for an item that actually produced code. Only the trampoline
+			// rebuild failed; the function itself compiled and is live in `compiled`, and its
+			// code was flushed by the LLVM memory manager before publication. The trampoline
+			// is rebuilt again by the next block registered at this address.
+			claim.complete();
 			add_loc->compiled.notify_all();
 
 			return nullptr;
@@ -5120,9 +5118,9 @@ public:
 
 		add_loc->compiled.notify_all();
 
-		// Function is published; mark compilation complete and release claim waiters.
-		add_loc->llvm_compile_state.release(2);
-		add_loc->llvm_compile_state.notify_all();
+		// Function and trampoline are published; mark compilation complete and release claim
+		// waiters.
+		claim.complete();
 
 		if (g_cfg.core.spu_debug)
 		{
@@ -5133,11 +5131,10 @@ public:
 #if defined(__APPLE__) && !TARGET_OS_IPHONE && !defined(ARCH_ARM64)
 		pthread_jit_write_protect_np(true);
 #endif
-#if defined(ARCH_ARM64)
-		// Flush all cache lines after potentially writing executable code
-		asm("ISB");
-		asm("DSB ISH");
-#endif
+		// No barrier is needed here: the LLVM memory manager's finalizeMemory() performed the
+		// ARM64 instruction-cache maintenance (DC CVAU + IC IVAU, with barriers) before the
+		// function became reachable through `compiled`, and rebuild_ubertrampoline() flushes
+		// its fragment before publishing it.
 
 		if (auto& cache = g_fxo->get<spu_cache>())
 		{
