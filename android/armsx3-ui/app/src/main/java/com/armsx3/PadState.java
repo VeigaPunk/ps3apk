@@ -59,6 +59,7 @@ public final class PadState {
 
     private static final int TRIGGER_THRESHOLD = 128;
     private static final float STICK_DEADZONE = 0.08f;
+    private static final float RIGHT_STICK_DEADZONE = 0.06f;
     private static final float TRIGGER_DEADZONE = 0.05f;
     private static final long TRANSITION_MIN_MS = 40L;
     private static final int TRANSITION_MAX_PENDING = 8;
@@ -91,6 +92,19 @@ public final class PadState {
     private int physLy = 128;
     private int physRx = 128;
     private int physRy = 128;
+
+    // direct USB source (DualSense HID)
+    private boolean directActive;
+    private int directD1;
+    private int directD2;
+    private int directL2;
+    private int directR2;
+    private int directLx = 128;
+    private int directLy = 128;
+    private int directRx = 128;
+    private int directRy = 128;
+    private int directTouchedD1;
+    private int directTouchedD2;
 
     // touch source
     private int touchD1;
@@ -139,6 +153,14 @@ public final class PadState {
         physL2 = 0;
         physR2 = 0;
         physLx = physLy = physRx = physRy = 128;
+        directActive = false;
+        directD1 = 0;
+        directD2 = 0;
+        directL2 = 0;
+        directR2 = 0;
+        directLx = directLy = directRx = directRy = 128;
+        directTouchedD1 = 0;
+        directTouchedD2 = 0;
         touchD1 = 0;
         touchD2 = 0;
         touchL2 = 0;
@@ -233,25 +255,25 @@ public final class PadState {
         }
 
         if (hasAxis(event, MotionEvent.AXIS_X)) {
-            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_X));
+            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_X), STICK_DEADZONE);
             if (v != physLx) { physLx = v; changed = true; }
         }
         if (hasAxis(event, MotionEvent.AXIS_Y)) {
-            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_Y));
+            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_Y), STICK_DEADZONE);
             if (v != physLy) { physLy = v; changed = true; }
         }
         if (hasAxis(event, MotionEvent.AXIS_RX)) {
-            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_RX));
+            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_RX), RIGHT_STICK_DEADZONE);
             if (v != physRx) { physRx = v; changed = true; }
         } else if (hasAxis(event, MotionEvent.AXIS_Z)) {
-            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_Z));
+            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_Z), RIGHT_STICK_DEADZONE);
             if (v != physRx) { physRx = v; changed = true; }
         }
         if (hasAxis(event, MotionEvent.AXIS_RY)) {
-            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_RY));
+            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_RY), RIGHT_STICK_DEADZONE);
             if (v != physRy) { physRy = v; changed = true; }
         } else if (hasAxis(event, MotionEvent.AXIS_RZ)) {
-            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_RZ));
+            int v = stickToByte(event.getAxisValue(MotionEvent.AXIS_RZ), RIGHT_STICK_DEADZONE);
             if (v != physRy) { physRy = v; changed = true; }
         }
 
@@ -292,12 +314,115 @@ public final class PadState {
         push("touch");
     }
 
+    /**
+     * Applies one direct USB DualSense report. Digital bits OR with standard input and touch,
+     * triggers take the maximum, and direct stick axes take precedence over standard Android axes
+     * while direct state is active; the touch overlay still wins stick axes when active.
+     */
+    public synchronized void applyDirectUsb(int digital1, int digital2,
+            int lx, int ly, int rx, int ry, int l2, int r2) {
+        int dlx = deadzoneStickByte(lx, STICK_DEADZONE);
+        int dly = deadzoneStickByte(ly, STICK_DEADZONE);
+        int drx = deadzoneStickByte(rx, RIGHT_STICK_DEADZONE);
+        int dry = deadzoneStickByte(ry, RIGHT_STICK_DEADZONE);
+        int dl2 = clampByte(l2);
+        int dr2 = clampByte(r2);
+        boolean changed = !directActive || directD1 != digital1 || directD2 != digital2
+                || directLx != dlx || directLy != dly || directRx != drx || directRy != dry
+                || directL2 != dl2 || directR2 != dr2;
+        directActive = true;
+        directD1 = digital1;
+        directD2 = digital2;
+        directLx = dlx;
+        directLy = dly;
+        directRx = drx;
+        directRy = dry;
+        directL2 = dl2;
+        directR2 = dr2;
+        directTouchedD1 |= digital1;
+        directTouchedD2 |= digital2;
+        if (dl2 >= TRIGGER_THRESHOLD) directTouchedD2 |= D2_L2;
+        if (dr2 >= TRIGGER_THRESHOLD) directTouchedD2 |= D2_R2;
+        if (changed) push("usb");
+        pruneDirectTouched();
+    }
+
+    /** Forget touched markers once direct is no longer holding the bit and pacing has drained. */
+    private void pruneDirectTouched() {
+        for (int i = 0; i < D1_MASKS.length; i++) {
+            int mask = D1_MASKS[i];
+            if ((directD1 & mask) == 0 && qLen[i] == 0) {
+                directTouchedD1 &= ~mask;
+            }
+        }
+        for (int i = 0; i < D2_MASKS.length; i++) {
+            int mask = D2_MASKS[i];
+            int idx = D1_MASKS.length + i;
+            boolean held = (directD2 & mask) != 0
+                    || (mask == D2_L2 && directL2 >= TRIGGER_THRESHOLD)
+                    || (mask == D2_R2 && directR2 >= TRIGGER_THRESHOLD);
+            if (!held && qLen[idx] == 0) {
+                directTouchedD2 &= ~mask;
+            }
+        }
+    }
+
+    /** Clears direct USB state so standard Android gamepad input and touch still work. */
+    public synchronized void clearDirectUsb() {
+        boolean wasActive = directActive || directD1 != 0 || directD2 != 0
+                || directL2 != 0 || directR2 != 0
+                || directLx != 128 || directLy != 128 || directRx != 128 || directRy != 128
+                || directTouchedD1 != 0 || directTouchedD2 != 0;
+        if (!wasActive) return;
+        int touchedD1 = directTouchedD1;
+        int touchedD2 = directTouchedD2;
+        directActive = false;
+        directD1 = 0;
+        directD2 = 0;
+        directL2 = 0;
+        directR2 = 0;
+        directLx = directLy = directRx = directRy = 128;
+        directTouchedD1 = 0;
+        directTouchedD2 = 0;
+
+        // Flush any paced transitions that direct USB contributed so a press queued before
+        // detach cannot replay after clear. Non-direct holds stay visible immediately.
+        long now = SystemClock.uptimeMillis();
+        int nonDirectD1 = physButtons1 | physDpad | physHatDpad | touchD1;
+        int nonDirectL2 = Math.max(physL2, touchL2);
+        int nonDirectR2 = Math.max(physR2, touchR2);
+        int nonDirectD2 = physButtons2 | touchD2;
+        if (nonDirectL2 >= TRIGGER_THRESHOLD) nonDirectD2 |= D2_L2;
+        if (nonDirectR2 >= TRIGGER_THRESHOLD) nonDirectD2 |= D2_R2;
+        for (int i = 0; i < D1_MASKS.length; i++) {
+            int mask = D1_MASKS[i];
+            if ((touchedD1 & mask) != 0) {
+                flushDirectBit(i, (nonDirectD1 & mask) != 0, now);
+            }
+        }
+        for (int i = 0; i < D2_MASKS.length; i++) {
+            int mask = D2_MASKS[i];
+            if ((touchedD2 & mask) != 0) {
+                flushDirectBit(D1_MASKS.length + i, (nonDirectD2 & mask) != 0, now);
+            }
+        }
+        push("usb");
+    }
+
+    private void flushDirectBit(int idx, boolean want, long now) {
+        qLen[idx] = 0;
+        qHead[idx] = 0;
+        requested[idx] = want;
+        visible[idx] = want;
+        nextAt[idx] = now;
+    }
+
     private synchronized void push(String source) {
         long now = SystemClock.uptimeMillis();
-        int d1 = physButtons1 | physDpad | physHatDpad | touchD1;
-        int l2 = Math.max(physL2, touchL2);
-        int r2 = Math.max(physR2, touchR2);
-        int d2 = physButtons2 | touchD2;
+        int d1 = physButtons1 | physDpad | physHatDpad | touchD1 | directD1;
+        int l2 = Math.max(Math.max(physL2, touchL2), directL2);
+        int r2 = Math.max(Math.max(physR2, touchR2), directR2);
+        int d2 = physButtons2 | touchD2 | directD2;
         if (l2 >= TRIGGER_THRESHOLD) d2 |= D2_L2;
         if (r2 >= TRIGGER_THRESHOLD) d2 |= D2_R2;
 
@@ -366,6 +491,7 @@ public final class PadState {
             }
             if (qLen[i] > 0) remaining = true;
         }
+        pruneDirectTouched();
         if (changed) sendPad("input");
         if (remaining) {
             try {
@@ -388,13 +514,13 @@ public final class PadState {
             if (visible[D1_MASKS.length + i]) d2 |= D2_MASKS[i];
         }
 
-        int lx = touchLeftActive ? touchLx : physLx;
-        int ly = touchLeftActive ? touchLy : physLy;
-        int rx = touchRightActive ? touchRx : physRx;
-        int ry = touchRightActive ? touchRy : physRy;
+        int lx = touchLeftActive ? touchLx : (directActive ? directLx : physLx);
+        int ly = touchLeftActive ? touchLy : (directActive ? directLy : physLy);
+        int rx = touchRightActive ? touchRx : (directActive ? directRx : physRx);
+        int ry = touchRightActive ? touchRy : (directActive ? directRy : physRy);
 
-        int l2 = Math.max(physL2, touchL2);
-        int r2 = Math.max(physR2, touchR2);
+        int l2 = Math.max(Math.max(physL2, touchL2), directL2);
+        int r2 = Math.max(Math.max(physR2, touchR2), directR2);
         int[] pressure = new int[PRESS_COUNT];
         pressure[PRESS_L2] = l2;
         pressure[PRESS_R2] = r2;
@@ -428,8 +554,8 @@ public final class PadState {
         return device.getMotionRange(axis, event.getSource()) != null;
     }
 
-    private static int stickToByte(float value) {
-        if (Float.isNaN(value) || Math.abs(value) < STICK_DEADZONE) return 128;
+    private static int stickToByte(float value, float deadzone) {
+        if (Float.isNaN(value) || Math.abs(value) < deadzone) return 128;
         int out = Math.round((value + 1f) * 127.5f);
         return Math.max(0, Math.min(255, out));
     }
@@ -438,6 +564,12 @@ public final class PadState {
         if (Float.isNaN(value) || value <= TRIGGER_DEADZONE) return 0;
         float clamped = Math.max(0f, Math.min(1f, value));
         return Math.max(0, Math.min(255, Math.round(clamped * 255f)));
+    }
+
+    static int deadzoneStickByte(int raw, float deadzone) {
+        int v = clampByte(raw);
+        float normalized = (v - 128) / 127.5f;
+        return Math.abs(normalized) < deadzone ? 128 : v;
     }
 
     private static int clampByte(int v) {

@@ -107,6 +107,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private Button resumeButton;
 
     private PadState padState;
+    private DualSenseUsb dualSenseUsb;
+    private CheckBox directUsbToggle;
+    private TextView directUsbStatusView;
+    private boolean syncingDirectUsbToggle;
+    private String directUsbStatusText =
+            "Direct USB disabled; standard Android gamepad and touch remain active.";
 
     private File rootDir;
     private String rootArg = "";
@@ -122,6 +128,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private volatile boolean surfaceReady;
     private volatile boolean surfaceAttached;
     private volatile boolean activityResumed;
+    private volatile boolean windowFocused;
     private volatile boolean pausedByLifecycle;
     private volatile boolean gameSession;
     private volatile boolean panelVisible = true;
@@ -153,6 +160,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         });
         padState = new PadState(this::onPadUpdate);
         buildUi();
+        dualSenseUsb = new DualSenseUsb(this, new DualSenseUsb.Listener() {
+            @Override
+            public void onUsbStatus(DualSenseUsb.Status status) {
+                onDirectUsbStatus(status);
+            }
+
+            @Override
+            public void onUsbInput(int digital1, int digital2, int lx, int ly,
+                    int rx, int ry, int l2, int r2) {
+                padState.applyDirectUsb(digital1, digital2, lx, ly, rx, ry, l2, r2);
+            }
+
+            @Override
+            public void onUsbInputClear() {
+                padState.clearDirectUsb();
+            }
+        });
+        dualSenseUsb.setInputGate(this::isDirectUsbInputAllowed);
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
@@ -220,7 +245,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onResume() {
         super.onResume();
         activityResumed = true;
+        windowFocused = hasWindowFocus();
         hideSystemBars();
+        if (dualSenseUsb != null) {
+            dualSenseUsb.onResume();
+            syncDirectUsbInputGate();
+        }
         if (!jniLoaded || worker == null) return;
         final boolean shouldResume = coreReady() && gameSession && !panelVisible
                 && surfaceAttached && pausedByLifecycle;
@@ -242,6 +272,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     protected void onPause() {
         super.onPause();
         activityResumed = false;
+        if (dualSenseUsb != null) {
+            dualSenseUsb.onPause();
+            syncDirectUsbInputGate();
+        }
         resetPad();
         if (coreReady() && gameSession && !panelVisible) {
             pausedByLifecycle = true;
@@ -259,6 +293,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     protected void onStop() {
         super.onStop();
+        if (dualSenseUsb != null) dualSenseUsb.stopForLifecycle();
         if (jniLoaded) {
             workerExecute(() -> {
                 try {
@@ -282,6 +317,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } catch (Throwable ignored) {
         }
         GateLog.event("exit", fields);
+        if (dualSenseUsb != null) {
+            dualSenseUsb.release();
+            dualSenseUsb = null;
+        }
         if (touchOverlay != null) touchOverlay.clearPointers();
         if (worker != null) {
             if (isFinishing() && jniLoaded) {
@@ -306,9 +345,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
+        windowFocused = hasFocus;
         if (hasFocus) {
             hideSystemBars();
+            syncDirectUsbInputGate();
         } else {
+            if (dualSenseUsb != null) dualSenseUsb.setInputActive(false);
             resetPad();
         }
     }
@@ -726,6 +768,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         updateFirmwareUi(isFirmwarePresent());
         updateProgressUi();
         if (!coreReady()) {
+            syncDirectUsbInputGate();
             updateDiagnostics();
             return;
         }
@@ -758,6 +801,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             setMessage(msg);
         }
         updateResumeButton();
+        syncDirectUsbInputGate();
     }
 
     private void emitFrameIfRunning() {
@@ -834,6 +878,37 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         lastInputRx = rx;
         lastInputRy = ry;
         lastInputEmitMs = nowMs;
+    }
+
+    private void onDirectUsbStatus(DualSenseUsb.Status status) {
+        if (status == null) return;
+        String text = status.displayText();
+        directUsbStatusText = text;
+        if (directUsbStatusView != null) directUsbStatusView.setText(text);
+        if (directUsbToggle != null && directUsbToggle.isChecked() != status.enabled) {
+            syncingDirectUsbToggle = true;
+            directUsbToggle.setChecked(status.enabled);
+            syncingDirectUsbToggle = false;
+        }
+        Log.i(TAG, "direct-usb " + status.code + ": " + text.replace('\n', ' '));
+        updateDiagnostics();
+    }
+
+    private boolean isDirectUsbInputAllowed() {
+        boolean running = false;
+        if (coreReady()) {
+            try {
+                running = NativeBridge.getState() == 3;
+            } catch (Throwable ignored) {
+            }
+        }
+        return activityResumed && windowFocused && !panelVisible
+                && coreReady() && gameSession && running;
+    }
+
+    private void syncDirectUsbInputGate() {
+        if (dualSenseUsb == null) return;
+        dualSenseUsb.setInputActive(isDirectUsbInputAllowed());
     }
 
     @Override
@@ -934,6 +1009,25 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         resumeButton = button("Resume game", v -> resumeFromPanel());
         resumeButton.setVisibility(View.GONE);
         add(content, resumeButton, 6);
+
+        add(content, section("Direct USB controller"), 18);
+        directUsbToggle = new CheckBox(this);
+        directUsbToggle.setText("Enable Direct USB DualSense (054C:0CE6)");
+        directUsbToggle.setTextColor(Color.WHITE);
+        directUsbToggle.setChecked(false);
+        directUsbToggle.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (syncingDirectUsbToggle || dualSenseUsb == null) return;
+            dualSenseUsb.setEnabled(isChecked);
+        });
+        add(content, directUsbToggle, 2);
+        add(content, label(
+                "Optional direct USB HID interrupt IN path. Off by default; standard Android "
+                        + "gamepad input and the touch overlay remain available. Reports actual "
+                        + "bInterval and measured report rate; no fixed Hz is promised.",
+                12, Color.LTGRAY, false), 2);
+        directUsbStatusView = label(directUsbStatusText, 12, Color.WHITE, false);
+        directUsbStatusView.setTextIsSelectable(true);
+        add(content, directUsbStatusView, 4);
 
         add(content, button("Import firmware (PUP)", v -> launchImport(REQ_FIRMWARE)), 12);
         add(content, button("Import game (PKG / split PKG)", v -> launchImport(REQ_GAME)), 6);
@@ -1098,6 +1192,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void showPanel() {
         panelVisible = true;
+        if (dualSenseUsb != null) syncDirectUsbInputGate();
         setupPanel.setVisibility(View.VISIBLE);
         resetPad();
         touchOverlay.setVisibility(View.GONE);
@@ -1108,6 +1203,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         panelVisible = false;
         setupPanel.setVisibility(View.GONE);
         touchOverlay.setVisibility(View.VISIBLE);
+        if (dualSenseUsb != null) syncDirectUsbInputGate();
         updateResumeButton();
     }
 
@@ -1163,6 +1259,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         sb.append("State: ").append(stateName(lastState)).append(" (").append(lastState).append(")\n");
         sb.append("Title: ").append(lastTitle.isEmpty() ? "(none)" : lastTitle).append('\n');
         sb.append("Telemetry: ").append(GateLog.filePath()).append('\n');
+        sb.append("Direct USB: ").append(directUsbStatusText.replace('\n', ' ')).append('\n');
         sb.append("systemInfo(): ").append(diagnosticsSystemInfo.isEmpty()
                 ? "(press button)" : diagnosticsSystemInfo);
         diagnosticsView.setText(sb.toString());
