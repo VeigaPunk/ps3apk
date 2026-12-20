@@ -1,3 +1,4 @@
+#ifndef ARMSX3_NO_REMOTE_PLAY
 // Remote play, core side: hands the running game's picture and sound to the app, which streams
 // them to a friend's device (the friend plays as player 2).
 //
@@ -564,3 +565,4 @@ extern "C" int _armsx3_remotePlayPollAudio(s16* dst, int cap_frames, int timeout
 	g_audio_pending.erase(g_audio_pending.begin(), g_audio_pending.begin() + frames * 2);
 	return static_cast<int>(frames);
 }
+#endif  // ARMSX3_NO_REMOTE_PLAY

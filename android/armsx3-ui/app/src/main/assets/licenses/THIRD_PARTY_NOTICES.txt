@@ -1,0 +1,18 @@
+ps3apk — third-party notices
+============================
+
+This APK is a minimal Android shell around the RPCS3-derived ARMSX3 emulator core.
+The combined work is distributed under the GNU General Public License version 2
+only (GPL-2.0-only); the full license text is in GPL-2.0.txt in this directory.
+Corresponding source is the ps3apk repository (ARMSX3 1.9.5 base). User-supplied
+firmware and game files are not included in this APK.
+
+Third-party components bundled in the emulator core (libarmsx3-core.so)
+-----------------------------------------------------------------------
+The emulator core includes third-party libraries whose copyright and license
+notices must be reproduced from the actual bundled sources. The verified list is
+completed at parent integration from the core dependency audit. Do not add
+unverified license claims here.
+
+[PENDING PARENT INTEGRATION — verified third-party entries from Core's dependency
+ audit, including the actual bundled wolfSSL license text.]
