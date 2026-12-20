@@ -325,6 +325,9 @@ endif()
 # like vm::writer_lock included, jumped through a PLT slot that the linker
 # pointed straight back into the core. Data references keep their GOT entries.
 target_link_options(armsx3-core PRIVATE "LINKER:-Bsymbolic-functions")
+# Merge and deduplicate constant strings at link time (lld -O2). Linker-only:
+# no object rebuild, no ABI change, .dynsym untouched.
+target_link_options(armsx3-core PRIVATE "LINKER:-O2")
 
 # ---------------------------------------------------------------------------
 # Profile-guided optimisation
