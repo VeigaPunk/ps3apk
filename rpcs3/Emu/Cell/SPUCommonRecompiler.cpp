@@ -25,6 +25,7 @@
 #include "SPUAnalyser.h"
 #include "SPUFailedBlocks.h"
 #include "SPUInterpreter.h"
+#include "SPUArm64Trampoline.h"
 #include "SPUDisAsm.h"
 #include <algorithm>
 #include <cstring>
@@ -2744,137 +2745,16 @@ spu_function_t spu_runtime::rebuild_ubertrampoline(u32 id_inst)
 		};
 
 #endif
-		auto make_jump = [&](asmjit::arm::CondCode op, auto target)
+		auto make_jump = [&](spu_arm64_trampoline::cond op, auto target)
 		{
-			// 36 bytes
 			// Fallback to dispatch if no target
 			const u64 taddr = target ? reinterpret_cast<u64>(target) : reinterpret_cast<u64>(tr_dispatch);
-
-			// ldr x9, #16 -> ldr x9, taddr
 #ifdef __APPLE__
-			*rw(raw++) = 0x89;
-			*rw(raw++) = 0x00;
-			*rw(raw++) = 0x00;
-			*rw(raw++) = 0x58;
-
-			if (op == asmjit::arm::CondCode::kAlways)
-			{
-				// br x9
-				*rw(raw++) = 0x20;
-				*rw(raw++) = 0x01;
-				*rw(raw++) = 0x1F;
-				*rw(raw++) = 0xD6;
-
-				// nop
-				*rw(raw++) = 0x1F;
-				*rw(raw++) = 0x20;
-				*rw(raw++) = 0x03;
-				*rw(raw++) = 0xD5;
-
-				// nop
-				*rw(raw++) = 0x1F;
-				*rw(raw++) = 0x20;
-				*rw(raw++) = 0x03;
-				*rw(raw++) = 0xD5;
-			}
-			else
-			{
-				// b.COND #8 -> b.COND do_branch
-				switch (op)
-				{
-				case asmjit::arm::CondCode::kUnsignedLT:
-					*rw(raw++) = 0x43;
-					break;
-				case asmjit::arm::CondCode::kUnsignedGT:
-					*rw(raw++) = 0x48;
-					break;
-				default:
-					asm("brk 0x42");
-				}
-
-				*rw(raw++) = 0x00;
-				*rw(raw++) = 0x00;
-				*rw(raw++) = 0x54;
-
-				// b #16 -> b cont
-				*rw(raw++) = 0x04;
-				*rw(raw++) = 0x00;
-				*rw(raw++) = 0x00;
-				*rw(raw++) = 0x14;
-
-				// do_branch: br x9
-				*rw(raw++) = 0x20;
-				*rw(raw++) = 0x01;
-				*rw(raw++) = 0x1f;
-				*rw(raw++) = 0xD6;
-			}
-
-			// taddr
-			std::memcpy(rw(raw), &taddr, 8);
+			u8* const dst = rw(raw);
 #else
-			*raw++ = 0x89;
-			*raw++ = 0x00;
-			*raw++ = 0x00;
-			*raw++ = 0x58;
-
-			if (op == asmjit::arm::CondCode::kAlways)
-			{
-				// br x9
-				*raw++ = 0x20;
-				*raw++ = 0x01;
-				*raw++ = 0x1F;
-				*raw++ = 0xD6;
-
-				// nop
-				*raw++ = 0x1F;
-				*raw++ = 0x20;
-				*raw++ = 0x03;
-				*raw++ = 0xD5;
-
-				// nop
-				*raw++ = 0x1F;
-				*raw++ = 0x20;
-				*raw++ = 0x03;
-				*raw++ = 0xD5;
-			}
-			else
-			{
-				// b.COND #8 -> b.COND do_branch
-				switch (op)
-				{
-				case asmjit::arm::CondCode::kUnsignedLT:
-					*raw++ = 0x43;
-					break;
-				case asmjit::arm::CondCode::kUnsignedGT:
-					*raw++ = 0x48;
-					break;
-				default:
-					asm("brk 0x42");
-				}
-
-				*raw++ = 0x00;
-				*raw++ = 0x00;
-				*raw++ = 0x54;
-
-				// b #16 -> b cont
-				*raw++ = 0x04;
-				*raw++ = 0x00;
-				*raw++ = 0x00;
-				*raw++ = 0x14;
-
-				// do_branch: br x9
-				*raw++ = 0x20;
-				*raw++ = 0x01;
-				*raw++ = 0x1f;
-				*raw++ = 0xD6;
-			}
-
-			// taddr
-			std::memcpy(raw, &taddr, 8);
+			u8* const dst = raw;
 #endif
-			raw += 8;
-
-			// cont: next instruction
+			raw += spu_arm64_trampoline::emit_jump(dst, op, taddr);
 		};
 #elif defined(ARCH_X64)
 		// Allocate some writable executable memory
@@ -3002,11 +2882,11 @@ spu_function_t spu_runtime::rebuild_ubertrampoline(u32 id_inst)
 #elif defined(ARCH_ARM64)
 				//	Rewrite jump address
 				{
-					u64 raw64 = reinterpret_cast<u64>(raw);
+					const u64 raw64 = reinterpret_cast<u64>(raw);
 #ifdef __APPLE__
-					memcpy(rw(w.rel32 - 8), &raw64, 8);
+					spu_arm64_trampoline::put_u64(rw(w.rel32 - 8), raw64);
 #else
-					memcpy(w.rel32 - 8, &raw64, 8);
+					spu_arm64_trampoline::patch_jump_target(w.rel32, raw64);
 #endif
 				}
 #else
@@ -3026,8 +2906,8 @@ spu_function_t spu_runtime::rebuild_ubertrampoline(u32 id_inst)
 #if defined(ARCH_X64)
 				make_jump(0xe9, w.beg->second); // jmp rel32
 #elif defined(ARCH_ARM64)
-				u64 branch_target = reinterpret_cast<u64>(w.beg->second);
-				make_jump(asmjit::arm::CondCode::kAlways, branch_target);
+				const u64 branch_target = reinterpret_cast<u64>(w.beg->second);
+				make_jump(spu_arm64_trampoline::cond::always, branch_target);
 #else
 #error "Unimplemented"
 #endif
@@ -3065,8 +2945,8 @@ spu_function_t spu_runtime::rebuild_ubertrampoline(u32 id_inst)
 #if defined(ARCH_X64)
 				make_jump(0xe9, w.beg->second); // jmp rel32
 #elif defined(ARCH_ARM64)
-				u64 branch_target = reinterpret_cast<u64>(w.beg->second);
-				make_jump(asmjit::arm::CondCode::kAlways, branch_target);
+				const u64 branch_target = reinterpret_cast<u64>(w.beg->second);
+				make_jump(spu_arm64_trampoline::cond::always, branch_target);
 #else
 #error "Unimplemented"
 #endif
@@ -3101,50 +2981,12 @@ spu_function_t spu_runtime::rebuild_ubertrampoline(u32 id_inst)
 					raw += 4;
 				}
 #elif defined(ARCH_ARM64)
-				// ldr w9, #8
 #ifdef __APPLE__
-				*rw(raw++) = 0x49;
-				*rw(raw++) = 0x00;
-				*rw(raw++) = 0x00;
-				*rw(raw++) = 0x18;
-
-				// b #8
-				*rw(raw++) = 0x02;
-				*rw(raw++) = 0x00;
-				*rw(raw++) = 0x00;
-				*rw(raw++) = 0x14;
-
-				// cmp_lsa
-				std::memcpy(rw(raw), &cmp_lsa, 4);
-				raw += 4;
-
-				// ldr w1, [x7, x9]
-				*rw(raw++) = 0xE1;
-				*rw(raw++) = 0x68;
-				*rw(raw++) = 0x69;
-				*rw(raw++) = 0xB8;
+				u8* const dst = rw(raw);
 #else
-				*raw++ = 0x49;
-				*raw++ = 0x00;
-				*raw++ = 0x00;
-				*raw++ = 0x18;
-
-				// b #8
-				*raw++ = 0x02;
-				*raw++ = 0x00;
-				*raw++ = 0x00;
-				*raw++ = 0x14;
-
-				// cmp_lsa
-				std::memcpy(raw, &cmp_lsa, 4);
-				raw += 4;
-
-				// ldr w1, [x7, x9]
-				*raw++ = 0xE1;
-				*raw++ = 0x68;
-				*raw++ = 0x69;
-				*raw++ = 0xB8;
+				u8* const dst = raw;
 #endif
+				raw += spu_arm64_trampoline::emit_load_w1(dst, cmp_lsa);
 #else
 #error "Unimplemented"
 #endif
@@ -3156,50 +2998,12 @@ spu_function_t spu_runtime::rebuild_ubertrampoline(u32 id_inst)
 			std::memcpy(raw, &x, 4);
 			raw += 4;
 #elif defined(ARCH_ARM64)
-			// ldr w9, #8
 #ifdef __APPLE__
-			*rw(raw++) = 0x49;
-			*rw(raw++) = 0x00;
-			*rw(raw++) = 0x00;
-			*rw(raw++) = 0x18;
-
-			// b #8
-			*rw(raw++) = 0x02;
-			*rw(raw++) = 0x00;
-			*rw(raw++) = 0x00;
-			*rw(raw++) = 0x14;
-
-			// x
-			std::memcpy(rw(raw), &x, 4);
-			raw += 4;
-
-			// cmp w1, w9
-			*rw(raw++) = 0x3f;
-			*rw(raw++) = 0x00;
-			*rw(raw++) = 0x09;
-			*rw(raw++) = 0x6B;
+			u8* const dst = rw(raw);
 #else
-			*raw++ = 0x49;
-			*raw++ = 0x00;
-			*raw++ = 0x00;
-			*raw++ = 0x18;
-
-			// b #8
-			*raw++ = 0x02;
-			*raw++ = 0x00;
-			*raw++ = 0x00;
-			*raw++ = 0x14;
-
-			// x
-			std::memcpy(raw, &x, 4);
-			raw += 4;
-
-			// cmp w1, w9
-			*raw++ = 0x3f;
-			*raw++ = 0x00;
-			*raw++ = 0x09;
-			*raw++ = 0x6B;
+			u8* const dst = raw;
 #endif
+			raw += spu_arm64_trampoline::emit_compare_w1(dst, x);
 #else
 #error "Unimplemented"
 #endif
@@ -3210,8 +3014,8 @@ spu_function_t spu_runtime::rebuild_ubertrampoline(u32 id_inst)
 #if defined(ARCH_X64)
 				make_jump(0x82, w.beg->second); // jb rel32
 #elif defined(ARCH_ARM64)
-				u64 branch_target = reinterpret_cast<u64>(w.beg->second);
-				make_jump(asmjit::arm::CondCode::kUnsignedLT, branch_target);
+				const u64 branch_target = reinterpret_cast<u64>(w.beg->second);
+				make_jump(spu_arm64_trampoline::cond::unsigned_lt, branch_target);
 #else
 #error "Unimplemented"
 #endif
@@ -3221,7 +3025,7 @@ spu_function_t spu_runtime::rebuild_ubertrampoline(u32 id_inst)
 #if defined(ARCH_X64)
 				make_jump(0x82, raw); // jb rel32 (stub)
 #elif defined(ARCH_ARM64)
-				make_jump(asmjit::arm::CondCode::kUnsignedLT, raw);
+				make_jump(spu_arm64_trampoline::cond::unsigned_lt, raw);
 #else
 #error "Unimplemented"
 #endif
@@ -3238,8 +3042,8 @@ spu_function_t spu_runtime::rebuild_ubertrampoline(u32 id_inst)
 #if defined(ARCH_X64)
 				make_jump(0xe9, it->second); // jmp rel32
 #elif defined(ARCH_ARM64)
-				u64 branch_target = reinterpret_cast<u64>(it->second);
-				make_jump(asmjit::arm::CondCode::kAlways, branch_target);
+				const u64 branch_target = reinterpret_cast<u64>(it->second);
+				make_jump(spu_arm64_trampoline::cond::always, branch_target);
 #else
 #error "Unimplemented"
 #endif
@@ -3263,8 +3067,8 @@ spu_function_t spu_runtime::rebuild_ubertrampoline(u32 id_inst)
 #if defined(ARCH_X64)
 						make_jump(0x87, it2->second); // ja rel32
 #elif defined(ARCH_ARM64)
-						u64 branch_target = reinterpret_cast<u64>(it2->second);
-						make_jump(asmjit::arm::CondCode::kUnsignedGT, branch_target);
+						const u64 branch_target = reinterpret_cast<u64>(it2->second);
+						make_jump(spu_arm64_trampoline::cond::unsigned_gt, branch_target);
 #else
 #throw "Unimplemented"
 #endif
@@ -3274,7 +3078,7 @@ spu_function_t spu_runtime::rebuild_ubertrampoline(u32 id_inst)
 #if defined(ARCH_X64)
 						make_jump(0x87, raw); // ja rel32 (stub)
 #elif defined(ARCH_ARM64)
-						make_jump(asmjit::arm::CondCode::kUnsignedGT, raw);
+						make_jump(spu_arm64_trampoline::cond::unsigned_gt, raw);
 #else
 #error "Unimplemented"
 #endif
@@ -3292,8 +3096,8 @@ spu_function_t spu_runtime::rebuild_ubertrampoline(u32 id_inst)
 #if defined(ARCH_X64)
 						make_jump(0xe9, it->second); // jmp rel32
 #elif defined(ARCH_ARM64)
-						u64 branch_target = reinterpret_cast<u64>(it->second);
-						make_jump(asmjit::arm::CondCode::kAlways, branch_target);
+						const u64 branch_target = reinterpret_cast<u64>(it->second);
+						make_jump(spu_arm64_trampoline::cond::always, branch_target);
 #else
 #error "Unimplemented"
 #endif
@@ -3303,7 +3107,7 @@ spu_function_t spu_runtime::rebuild_ubertrampoline(u32 id_inst)
 #if defined(ARCH_X64)
 						make_jump(0xe9, raw); // jmp rel32 (stub)
 #elif defined(ARCH_ARM64)
-						make_jump(asmjit::arm::CondCode::kAlways, raw);
+						make_jump(spu_arm64_trampoline::cond::always, raw);
 #else
 #error "Unimplemented"
 #endif
@@ -3320,7 +3124,7 @@ spu_function_t spu_runtime::rebuild_ubertrampoline(u32 id_inst)
 #if defined(ARCH_X64)
 					make_jump(0xe9, raw); // jmp rel32 (stub)
 #elif defined(ARCH_ARM64)
-					make_jump(asmjit::arm::CondCode::kAlways, raw);
+					make_jump(spu_arm64_trampoline::cond::always, raw);
 #else
 #error "Unimplemented"
 #endif
@@ -3938,9 +3742,9 @@ void spu_recompiler_base::dispatch(spu_thread& spu, void*, u8* rip)
 #endif
 
 #if defined(ARCH_ARM64)
-	// Flush all cache lines after potentially writing executable code
-	asm("ISB");
-	asm("DSB ISH");
+	// No barrier is needed here: the LLVM memory manager's finalizeMemory() performed the
+	// ARM64 instruction-cache maintenance before the compiled function became reachable, and
+	// rebuild_ubertrampoline() flushes its fragment before publishing it.
 #endif
 	spu_runtime::g_tail_escape(&spu, func, nullptr);
 }
