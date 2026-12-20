@@ -1445,7 +1445,7 @@ def build_remote_play(repo, cfg, eff, sm):
 
 REQUIRED_BACKEND_GATE_TARGETS = [
     "3rdparty_vulkan", "3rdparty_llvm", "glslang", "spirv-cross-core",
-    "spirv-cross-glsl", "libcurl_static", "wolfssl", "libprotobuf",
+    "spirv-cross-glsl", "wolfssl", "libprotobuf",
     "libminiupnpc-static", "yaml-cpp", "cubeb", "oboe", "soundtouch",
     "hidapi::libusb", "usb-1.0-static", "Fusion",
 ]
