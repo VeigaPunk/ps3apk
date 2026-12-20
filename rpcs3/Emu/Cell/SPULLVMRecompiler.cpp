@@ -4282,6 +4282,15 @@ public:
 				spu_log.error("[%s] Block '%s' of %s has no terminator (%s, %u instructions, %u predecessors); range 0x%x..0x%x, entry 0x%x; not compiled",
 					m_hash, bb.getName().str(), m_function->getName().str(), bb.empty() ? "empty" : bb.back().getOpcodeName(), static_cast<u32>(bb.size()),
 					static_cast<u32>(std::distance(llvm::pred_begin(&bb), llvm::pred_end(&bb))), start, end, m_entry);
+#ifdef ARCH_ARM64
+				if (g_spu_llvm_compile_context)
+				{
+					// This path rejects the IR before codegen, so without an error the caller
+					// would fall back to interpreting the block but never mark it failed, and
+					// the retryable claim state would recompile it on every entry.
+					g_spu_llvm_compile_context->llvm_error = fmt::format("Block at 0x%x has no terminator", m_entry);
+				}
+#endif
 				return nullptr;
 			}
 
