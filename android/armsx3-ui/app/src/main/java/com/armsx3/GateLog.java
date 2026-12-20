@@ -55,6 +55,12 @@ public final class GateLog {
         }
     }
 
+    /** Stable short hash for identifiers that must not appear raw in telemetry. */
+    public static String hashId(String value) {
+        if (value == null || value.isEmpty()) return "";
+        return sha256Hex(value).substring(0, 16);
+    }
+
     public static void event(String event, JSONObject fields) {
         JSONObject root = new JSONObject();
         try {

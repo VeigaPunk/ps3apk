@@ -58,7 +58,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final int REQ_GAME = 1002;
     private static final String FIRMWARE_REL = "config/dev_flash/vsh/module/vsh.self";
     private static final String RPCN_NOTE =
-            "Custom RPCN server and saved host entries are supported; DNS uses the system resolver (no custom DNS override).";
+            "Custom RPCN server and saved host entries are supported; DNS uses the system resolver (no custom DNS override). "
+                    + "Save config stores host/NPID/token/IPv6; Sign in (test) derives and saves the password.";
     private static final long POLL_MS = 500L;
     private static final long FRAME_MS = 1000L;
     private static final long INPUT_MOTION_MIN_MS = 50L;
@@ -89,6 +90,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private EditText serverDesc;
     private EditText serverHost;
     private Button diagnosticsButton;
+    private Button resumeButton;
 
     private PadState padState;
 
@@ -224,7 +226,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         super.onPause();
         activityResumed = false;
         resetPad();
-        if (coreReady() && gameSession) {
+        if (coreReady() && gameSession && !panelVisible) {
             pausedByLifecycle = true;
             emitPause("activity_pause");
             workerExecute(() -> {
@@ -320,7 +322,26 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             });
         }
         showPanel();
-        setMessage("Game paused. Press Back again to exit, or boot a game to resume play.");
+        setMessage("Game paused. Use Resume game to continue, or press Back again to exit.");
+    }
+
+    private void resumeFromPanel() {
+        if (!coreReady() || !gameSession) return;
+        hidePanel();
+        pausedByLifecycle = false;
+        if (!surfaceAttached) {
+            pausedByLifecycle = true;
+            return;
+        }
+        workerExecute(() -> {
+            try {
+                NativeBridge.setAppBackgrounded(false);
+                NativeBridge.resume();
+                emitResume("panel_resume");
+            } catch (Throwable t) {
+                Log.w(TAG, "resume from panel failed: " + t);
+            }
+        });
     }
 
     @Override
@@ -491,6 +512,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             renderGames();
             updateFirmwareUi(isFirmwarePresent());
             updateDiagnostics();
+            updateResumeButton();
             int state = 0;
             String title = "";
             int compileState = 0;
@@ -556,15 +578,22 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private void showCoreFailure(String summary) {
         String err = coreErrorText == null ? "" : coreErrorText;
-        String msg = "CORE NOT LOADED\n"
-                + summary + "\n"
-                + "Expected core: " + corePath + "\n"
-                + "nativeLibraryDir: " + getApplicationInfo().nativeLibraryDir + "\n"
-                + "coreError(): " + (err.isEmpty() ? "(none)" : err) + "\n"
-                + "This shell is compile-only until libarmsx3-core.so is built and packaged "
-                + "(a missing core is expected in compile-only builds).";
-        errorBanner.setText(msg);
+        String title = coreLoaded ? "CORE INITIALIZATION FAILED" : "CORE NOT LOADED";
+        StringBuilder msg = new StringBuilder();
+        msg.append(title).append('\n')
+                .append(summary).append('\n')
+                .append("Expected core: ").append(corePath).append('\n')
+                .append("nativeLibraryDir: ").append(getApplicationInfo().nativeLibraryDir).append('\n')
+                .append("coreError(): ").append(err.isEmpty() ? "(none)" : err).append('\n');
+        if (!coreLoaded) {
+            msg.append("This shell is compile-only until libarmsx3-core.so is built and packaged ")
+                    .append("(a missing core is expected in compile-only builds).");
+        } else {
+            msg.append("The core loaded but initialize() failed; see coreError() above.");
+        }
+        errorBanner.setText(msg.toString());
         errorBanner.setVisibility(View.VISIBLE);
+        updateResumeButton();
         if (rpcnStatusView != null) rpcnStatusView.setText("RPCN unavailable: core not loaded.");
         if (hostsContainer != null) hostsContainer.removeAllViews();
         setMessage("Core not loaded. The UI stays usable for diagnostics; see the error above for the expected native library path.");
@@ -709,6 +738,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (!err.isEmpty()) msg += " Error: " + err;
             setMessage(msg);
         }
+        updateResumeButton();
     }
 
     private void emitFrameIfRunning() {
@@ -876,6 +906,9 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         progressView = label("", 13, Color.rgb(255, 220, 120), false);
         progressView.setVisibility(View.GONE);
         add(content, progressView, 6);
+        resumeButton = button("Resume game", v -> resumeFromPanel());
+        resumeButton.setVisibility(View.GONE);
+        add(content, resumeButton, 6);
 
         add(content, button("Import firmware (PUP)", v -> launchImport(REQ_FIRMWARE)), 12);
         add(content, button("Import game (PKG / split PKG)", v -> launchImport(REQ_GAME)), 6);
@@ -892,7 +925,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         add(content, rpcnHost, 8);
         rpcnNpid = edit("NPID (username)", InputType.TYPE_CLASS_TEXT);
         add(content, rpcnNpid, 4);
-        rpcnPassword = edit("Password (leave blank to keep saved)",
+        rpcnPassword = edit("Password (saved by Sign in; leave blank to keep saved)",
                 InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         add(content, rpcnPassword, 4);
         rpcnToken = edit("Token (leave blank to keep saved)",
@@ -995,12 +1028,20 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         setupPanel.setVisibility(View.VISIBLE);
         resetPad();
         touchOverlay.setVisibility(View.GONE);
+        updateResumeButton();
     }
 
     private void hidePanel() {
         panelVisible = false;
         setupPanel.setVisibility(View.GONE);
         touchOverlay.setVisibility(View.VISIBLE);
+        updateResumeButton();
+    }
+
+    private void updateResumeButton() {
+        if (resumeButton == null) return;
+        resumeButton.setVisibility(coreReady() && gameSession && panelVisible
+                ? View.VISIBLE : View.GONE);
     }
 
     private void resetPad() {
@@ -1190,6 +1231,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                     gameSession = true;
                     pausedByLifecycle = false;
                     lastGameError = "";
+                    updateResumeButton();
                     int state = 0;
                     int compileState = 0;
                     String title = "";
@@ -1207,6 +1249,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 } else {
                     gameSession = false;
                     showPanel();
+                    updateResumeButton();
                     String detail = !errF.isEmpty() ? errF : lastGameError;
                     lastGameError = "";
                     String msg = "Boot failed: " + resultNameF + " (" + resF + ")";
@@ -1420,7 +1463,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         JSONObject f = new JSONObject();
         try {
             f.put("op", safe(op));
-            f.put("host", safe(host));
+            f.put("host_present", host != null && !host.isEmpty());
+            f.put("host_hash", host == null || host.isEmpty() ? "" : GateLog.hashId(host));
             f.put("ok", ok);
             f.put("ipv6", ipv6);
             f.put("has_password", hasPassword);
@@ -1541,26 +1585,32 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         final String password = rpcnPassword.getText().toString();
         final String token = rpcnToken.getText().toString();
         final boolean ipv6 = rpcnIpv6.isChecked();
-        final boolean hadPassword = !password.isEmpty();
         final boolean hadToken = !token.isEmpty();
-        rpcnPassword.setText("");
+        final boolean typedPassword = !password.isEmpty();
         rpcnToken.setText("");
         setRpcnStatusText("Saving RPCN config…");
         workerExecute(() -> {
             boolean ok = true;
             String error = "";
             try {
-                NativeBridge.rpcnSetConfig(host, npid, password, token);
+                // The core derives and stores the password only in _armsx3_rpcnSignIn;
+                // rpcnSetConfig stores its argument verbatim and would save the typed form.
+                NativeBridge.rpcnSetConfig(host, npid, "", token);
                 NativeBridge.rpcnSetIpv6(ipv6);
             } catch (Throwable t) {
                 ok = false;
                 error = "RPCN config save failed: " + t;
             }
-            emitNetEvent("config_saved", host, ok, ipv6, hadPassword, hadToken);
+            emitNetEvent("config_saved", host, ok, ipv6, false, hadToken);
             refreshRpcnFromCore(false);
             final boolean okF = ok;
             final String errorF = error;
-            postUi(() -> setRpcnStatusText(okF ? "RPCN config saved." : errorF));
+            final boolean passwordPending = typedPassword;
+            postUi(() -> setRpcnStatusText(okF
+                    ? (passwordPending
+                            ? "RPCN host/NPID/token saved. Press Sign in (test) to derive and save the password."
+                            : "RPCN config saved.")
+                    : errorF));
         });
     }
 
