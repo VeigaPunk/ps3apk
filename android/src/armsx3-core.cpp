@@ -1849,30 +1849,32 @@ fetchGameInfo(const psf::registry &psf,
   bool isDiscGame = category == "DG";
 
   std::string path;
+  bool discLayout = isDiscGame;
 
-  if (!isDiscGame) {
-    path = rpcs3::utils::get_hdd0_dir() + "game/" + titleId + "/";
+  if (psfRootPath.empty()) {
+    // No scanned directory: fall back to the canonical install location.
+    path = isDiscGame ? fs::get_config_dir() + "games/" + titleId + "/"
+                      : rpcs3::utils::get_hdd0_dir() + "game/" + titleId + "/";
   } else {
-    if (psfRootPath.empty()) {
-      path = fs::get_config_dir() + "games/" + titleId + "/";
-    } else {
-      // Locate game root path
-      if (psfRootPath.filename() == "USRDIR") {
-        psfRootPath = psfRootPath.parent_path();
-      }
+    // Locate game root path from the PARAM.SFO that was actually scanned. A PS3_GAME/USRDIR
+    // layout is not exclusive to CATEGORY "DG": ISO imports and homebrew carry other
+    // categories, so trust the scanned root instead of the category.
+    if (psfRootPath.filename() == "USRDIR") {
+      psfRootPath = psfRootPath.parent_path();
+    }
 
-      if (psfRootPath.filename() == "PS3_GAME") {
-        psfRootPath = psfRootPath.parent_path();
-      }
+    if (psfRootPath.filename() == "PS3_GAME") {
+      discLayout = true;
+      psfRootPath = psfRootPath.parent_path();
+    }
 
-      path = psfRootPath;
-      if (!path.ends_with('/')) {
-        path += '/';
-      }
+    path = psfRootPath;
+    if (!path.ends_with('/')) {
+      path += '/';
     }
   }
 
-  auto dataPath = isDiscGame ? path + "PS3_GAME/" : path;
+  auto dataPath = discLayout ? path + "PS3_GAME/" : path;
   auto iconPath = dataPath + "ICON0.PNG";
   auto moviePath = dataPath + "ICON1.PAM";
 

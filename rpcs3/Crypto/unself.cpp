@@ -1678,9 +1678,10 @@ fs::file decrypt_self(const fs::file& elf_or_self, const u8* klic_key, SelfAddit
 		// Make a new ELF file from this SELF.
 		return self_dec.MakeElf(isElf32);
 	}
-	else if (Emu.GetBoot().ends_with(".elf") || Emu.GetBoot().ends_with(".ELF"))
+	else if (file_type == "\x7f""ELF"_u32 || Emu.GetBoot().ends_with(".elf") || Emu.GetBoot().ends_with(".ELF"))
 	{
-		// Write the file back if the main executable is not signed
+		// Write the file back if the main executable is not signed. A raw ELF is accepted by
+		// its magic as well as by extension: homebrew packs a plain PSL1GHT ELF as EBOOT.BIN.
 		fs::file e = fs::make_stream<std::vector<u8>>();
 
 		// Copy the data.
