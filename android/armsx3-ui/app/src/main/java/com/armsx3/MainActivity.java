@@ -105,6 +105,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
 
     private volatile boolean surfaceReady;
     private volatile boolean surfaceAttached;
+    private volatile boolean activityResumed;
+    private volatile boolean pausedByLifecycle;
     private volatile boolean gameSession;
     private volatile boolean panelVisible = true;
     private volatile long activeProgressId = -1;
@@ -197,9 +199,12 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     protected void onResume() {
         super.onResume();
+        activityResumed = true;
         hideSystemBars();
         if (!jniLoaded || worker == null) return;
-        final boolean shouldResume = coreReady() && gameSession && !panelVisible && surfaceAttached;
+        final boolean shouldResume = coreReady() && gameSession && !panelVisible
+                && surfaceAttached && pausedByLifecycle;
+        if (shouldResume) pausedByLifecycle = false;
         workerExecute(() -> {
             try {
                 NativeBridge.setAppBackgrounded(false);
@@ -216,8 +221,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     @Override
     protected void onPause() {
         super.onPause();
+        activityResumed = false;
         resetPad();
         if (coreReady() && gameSession) {
+            pausedByLifecycle = true;
             emitPause("activity_pause");
             workerExecute(() -> {
                 try {
@@ -332,6 +339,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             NativeBridge.surfaceSizeChanged(width, height);
             NativeBridge.surfaceEvent(surface, surfaceAttached ? 1 : 0);
             surfaceAttached = true;
+            maybeResumeAfterSurfaceAttach();
         } catch (Throwable t) {
             Log.w(TAG, "surfaceChanged failed: " + t);
         }
@@ -373,9 +381,27 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             NativeBridge.surfaceSizeChanged(w, h);
             NativeBridge.surfaceEvent(surface, 0);
             surfaceAttached = true;
+            maybeResumeAfterSurfaceAttach();
         } catch (Throwable t) {
             Log.w(TAG, "surface attach failed: " + t);
         }
+    }
+
+    private void maybeResumeAfterSurfaceAttach() {
+        if (!activityResumed || !coreReady() || !gameSession || panelVisible
+                || !surfaceAttached || !pausedByLifecycle) {
+            return;
+        }
+        pausedByLifecycle = false;
+        workerExecute(() -> {
+            try {
+                NativeBridge.setAppBackgrounded(false);
+                NativeBridge.resume();
+                emitResume("surface_reattached");
+            } catch (Throwable t) {
+                Log.w(TAG, "resume after surface attach failed: " + t);
+            }
+        });
     }
 
     private void startupCore() {
@@ -1146,6 +1172,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             postUi(() -> {
                 if (resF == 0) {
                     gameSession = true;
+                    pausedByLifecycle = false;
                     lastGameError = "";
                     int state = 0;
                     int compileState = 0;
