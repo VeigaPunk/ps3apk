@@ -1,0 +1,106 @@
+{
+  "schema_version": 1,
+  "set_id": "psl1ght-fc534dab-mit-clean",
+  "upstream": {
+    "project": "ps3dev/PSL1GHT",
+    "url": "https://github.com/ps3dev/PSL1GHT",
+    "commit": "fc534dabc8dcf907fccb694385f6e7933bd2873c",
+    "license": "MIT",
+    "ci_run_id": 50565579364,
+    "artifact_id": 17341405951,
+    "artifact_name": "psl1ght-samples_fc534dab",
+    "artifact_bytes": 27038562,
+    "artifact_ephemeral": true
+  },
+  "fixtures": [
+    {
+      "id": "rsxtimestamp",
+      "role": "primary_rsx_timestamp_selfcheck",
+      "source_path": "samples/graphics/rsxtimestamp",
+      "expected_markers": [
+        "rsxtimestamp done:",
+        "PASS"
+      ],
+      "license": "MIT",
+      "license_headers_clean": true,
+      "network_required": false,
+      "commercial_game": false,
+      "elf": {
+        "path": "samples/graphics/rsxtimestamp/rsxtimestamp.elf",
+        "size_bytes": 1080440,
+        "sha256": "9dc85e7dbea46baf5f25eeccacea87167e404d7191f8c079393809ec625fe38a"
+      },
+      "self": {
+        "path": "samples/graphics/rsxtimestamp/rsxtimestamp.self",
+        "size_bytes": 111184,
+        "sha256": "5383c440052abce8849d9ae0f73feb9cf24e575919d9a5f59a1d178d6b1060d1"
+      },
+      "fake_self": {
+        "path": "samples/graphics/rsxtimestamp/rsxtimestamp.fake.self",
+        "size_bytes": 401704,
+        "sha256": "c34a1439016259e7d898ca549f271cbcd7e47c58a68e5ca07569d98d2ac6cf42"
+      }
+    },
+    {
+      "id": "threadtest",
+      "role": "ppu_only_control",
+      "source_path": "samples/sys/threadtest",
+      "expected_markers": [
+        "threadtest"
+      ],
+      "license": "MIT",
+      "license_headers_clean": true,
+      "network_required": false,
+      "commercial_game": false,
+      "elf": {
+        "path": "samples/sys/threadtest/threadtest.elf",
+        "size_bytes": 931176,
+        "sha256": "fe6e0a609d09488410b882c057ea093aed4106e2ac6428ec13848efa5ab156dd"
+      },
+      "self": {
+        "path": "samples/sys/threadtest/threadtest.self",
+        "size_bytes": 72560,
+        "sha256": "a30bed0e6855abda7eb13f0d772d718adb849c3f2abb452e8277882b78f5d273"
+      },
+      "fake_self": {
+        "path": "samples/sys/threadtest/threadtest.fake.self",
+        "size_bytes": 336168,
+        "sha256": "89461afb06e83956da26a90d1931321feb42000a0a737ef135c80e996e840a24"
+      }
+    }
+  ],
+  "excluded": [
+    {
+      "id": "videoTest",
+      "path": "samples/graphics/videoTest",
+      "reason": "PSL1GHT 根 LICENSE 为 MIT，但 samples/graphics/videoTest/include/rsxutil.h 与 samples/graphics/videoTest/source/rsxutil.c 带 GPLv3 头（Youness Alaoui / KaKaRoTo）；组合后的 videoTest 二进制保守视为 GPLv3，不属于 MIT-clean 集合。",
+      "gplv3_files": [
+        "samples/graphics/videoTest/include/rsxutil.h",
+        "samples/graphics/videoTest/source/rsxutil.c"
+      ],
+      "artifacts": [
+        {
+          "path": "samples/graphics/videoTest/videoTest.elf",
+          "size_bytes": 947424,
+          "sha256": "e999a3f75e3b96647e9cabb7403b75b14bbb9d9660bd84fa4528cb422fb3afa6"
+        },
+        {
+          "path": "samples/graphics/videoTest/videoTest.self",
+          "size_bytes": 95840,
+          "sha256": "698bcb5b325a780399c44ed3c75706120bc106448e688983c4d75e5211be5bda"
+        },
+        {
+          "path": "samples/graphics/videoTest/videoTest.fake.self",
+          "size_bytes": 401696,
+          "sha256": "abcb7f99484fdb7e387091a52a99a0b3783c66144a6f791754285422e5da0853"
+        }
+      ]
+    }
+  ],
+  "binaries_policy": "仓库不存任何二进制（.elf/.self 等）；需从 pinned commit fc534dabc8dcf907fccb694385f6e7933bd2873c 构建，或获取上游 CI artifact 17341405951 后，用 fixtures/check_fixtures.py --artifacts <DIR> 校验 sha256 与大小，全部匹配才可使用。",
+  "source_urls": [
+    "https://github.com/ps3dev/PSL1GHT/blob/fc534dabc8dcf907fccb694385f6e7933bd2873c/samples/graphics/rsxtimestamp/source/main.c",
+    "https://github.com/ps3dev/PSL1GHT/blob/fc534dabc8dcf907fccb694385f6e7933bd2873c/samples/sys/threadtest/source/main.c",
+    "https://github.com/ps3dev/PSL1GHT/blob/fc534dabc8dcf907fccb694385f6e7933bd2873c/LICENSE"
+  ]
+}
