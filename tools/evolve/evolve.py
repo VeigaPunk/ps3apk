@@ -88,6 +88,7 @@ METRIC_AXIS_BY_METRIC = {
     "pct_over_33_3ms": "frame_pacing",
     "input_to_photon_p95_ms": "input_latency",
     "thermal_drift_pct": "thermal",
+    "cold_start_ms": "cold_start",
 }
 METRIC_PATTERNS = {
     metric: re.compile(r"(?<![A-Za-z0-9_])" + re.escape(metric) + r"(?![A-Za-z0-9_])")
@@ -103,6 +104,15 @@ METRIC_DIRECTIONS = {
     "thermal_drift_pct": "min",
     "duration_s": "max",
     "frame_count": "max",
+    "apk_bytes": "min",
+    "core_bytes": "min",
+    "exported_symbols": "min",
+    "third_party_components": "min",
+    "dependency_audit_errors": "min",
+    "cold_start_ms": "min",
+    "armsx3_api_symbols": "max",
+    "gate_rungs_passed": "max",
+    "gate_release_eligible": "max",
 }
 
 # Axis registry: ids, evidence rungs and metric roles are pinned; callers may
@@ -111,17 +121,92 @@ AXIS_REGISTRY = {
     "frame_pacing": {
         "rungs": ["MW2.sustained", "BO1.sustained"],
         "target_metrics": ["mean_fps", "p99_frame_ms", "pct_over_33_3ms"],
-        "protected_metrics": ["input_to_photon_p95_ms", "thermal_drift_pct", "duration_s"],
+        "protected_metrics": [
+            "input_to_photon_p95_ms", "thermal_drift_pct", "duration_s",
+            "apk_bytes", "core_bytes", "exported_symbols", "third_party_components",
+            "dependency_audit_errors", "cold_start_ms", "armsx3_api_symbols",
+            "gate_rungs_passed", "gate_release_eligible",
+        ],
     },
     "input_latency": {
         "rungs": ["MW2.sustained", "BO1.sustained"],
         "target_metrics": ["input_to_photon_p95_ms"],
-        "protected_metrics": ["mean_fps", "p99_frame_ms", "pct_over_33_3ms", "thermal_drift_pct", "duration_s"],
+        "protected_metrics": [
+            "mean_fps", "p99_frame_ms", "pct_over_33_3ms", "thermal_drift_pct", "duration_s",
+            "apk_bytes", "core_bytes", "exported_symbols", "third_party_components",
+            "dependency_audit_errors", "cold_start_ms", "armsx3_api_symbols",
+            "gate_rungs_passed", "gate_release_eligible",
+        ],
     },
     "thermal": {
         "rungs": ["MW2.sustained", "BO1.sustained"],
         "target_metrics": ["thermal_drift_pct"],
-        "protected_metrics": ["mean_fps", "p99_frame_ms", "pct_over_33_3ms", "input_to_photon_p95_ms", "duration_s"],
+        "protected_metrics": [
+            "mean_fps", "p99_frame_ms", "pct_over_33_3ms", "input_to_photon_p95_ms", "duration_s",
+            "apk_bytes", "core_bytes", "exported_symbols", "third_party_components",
+            "dependency_audit_errors", "cold_start_ms", "armsx3_api_symbols",
+            "gate_rungs_passed", "gate_release_eligible",
+        ],
+    },
+    "apk_size": {
+        "rungs": [],
+        "target_metrics": ["apk_bytes"],
+        "protected_metrics": [
+            "armsx3_api_symbols", "cold_start_ms", "core_bytes", "dependency_audit_errors",
+            "duration_s", "exported_symbols", "gate_release_eligible", "gate_rungs_passed",
+            "input_to_photon_p95_ms", "mean_fps", "p99_frame_ms", "pct_over_33_3ms",
+            "thermal_drift_pct", "third_party_components",
+        ],
+    },
+    "core_size": {
+        "rungs": [],
+        "target_metrics": ["core_bytes"],
+        "protected_metrics": [
+            "apk_bytes", "armsx3_api_symbols", "cold_start_ms", "dependency_audit_errors",
+            "duration_s", "exported_symbols", "gate_release_eligible", "gate_rungs_passed",
+            "input_to_photon_p95_ms", "mean_fps", "p99_frame_ms", "pct_over_33_3ms",
+            "thermal_drift_pct", "third_party_components",
+        ],
+    },
+    "symbol_surface": {
+        "rungs": [],
+        "target_metrics": ["exported_symbols"],
+        "protected_metrics": [
+            "apk_bytes", "armsx3_api_symbols", "cold_start_ms", "core_bytes",
+            "dependency_audit_errors", "duration_s", "gate_release_eligible",
+            "gate_rungs_passed", "input_to_photon_p95_ms", "mean_fps", "p99_frame_ms",
+            "pct_over_33_3ms", "thermal_drift_pct", "third_party_components",
+        ],
+    },
+    "dependency_surface": {
+        "rungs": [],
+        "target_metrics": ["third_party_components"],
+        "protected_metrics": [
+            "apk_bytes", "armsx3_api_symbols", "cold_start_ms", "core_bytes",
+            "dependency_audit_errors", "duration_s", "exported_symbols",
+            "gate_release_eligible", "gate_rungs_passed", "input_to_photon_p95_ms",
+            "mean_fps", "p99_frame_ms", "pct_over_33_3ms", "thermal_drift_pct",
+        ],
+    },
+    "dependency_audit": {
+        "rungs": [],
+        "target_metrics": ["dependency_audit_errors"],
+        "protected_metrics": [
+            "apk_bytes", "armsx3_api_symbols", "cold_start_ms", "core_bytes", "duration_s",
+            "exported_symbols", "gate_release_eligible", "gate_rungs_passed",
+            "input_to_photon_p95_ms", "mean_fps", "p99_frame_ms", "pct_over_33_3ms",
+            "thermal_drift_pct", "third_party_components",
+        ],
+    },
+    "cold_start": {
+        "rungs": ["G1.installed_launch"],
+        "target_metrics": ["cold_start_ms"],
+        "protected_metrics": [
+            "apk_bytes", "armsx3_api_symbols", "core_bytes", "dependency_audit_errors",
+            "duration_s", "exported_symbols", "gate_release_eligible", "gate_rungs_passed",
+            "input_to_photon_p95_ms", "mean_fps", "p99_frame_ms", "pct_over_33_3ms",
+            "thermal_drift_pct", "third_party_components",
+        ],
     },
 }
 
@@ -132,6 +217,12 @@ DEFAULT_CONFIG = {
         {"id": "frame_pacing", "max_attempts": 3},
         {"id": "input_latency", "max_attempts": 3},
         {"id": "thermal", "max_attempts": 2},
+        {"id": "apk_size", "max_attempts": 3},
+        {"id": "core_size", "max_attempts": 3},
+        {"id": "symbol_surface", "max_attempts": 3},
+        {"id": "dependency_surface", "max_attempts": 2},
+        {"id": "dependency_audit", "max_attempts": 2},
+        {"id": "cold_start", "max_attempts": 3},
     ],
 }
 
