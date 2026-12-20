@@ -1051,6 +1051,36 @@ static const bool s_tsc_freq_evaluated = []() -> bool
 #ifdef ARCH_ARM64
 		u64 r = 0;
 		__asm__ volatile("mrs %0, cntfrq_el0" : "=r" (r));
+
+		// The counter and the frequency it advertises disagree when an ARM64 build runs
+		// translated (ndk_translation on x86_64): cntvct_el0 reads the host TSC while
+		// cntfrq_el0 is a fixed emulated value, which makes every guest clock run at the
+		// ratio between the two. Time the counter against CLOCK_MONOTONIC and trust the
+		// measured rate when it disagrees with the advertised one.
+		{
+			struct timespec ts0{}, ts1{};
+			u64 c0 = 0, c1 = 0;
+			__asm__ volatile("mrs %0, cntvct_el0" : "=r" (c0));
+			clock_gettime(CLOCK_MONOTONIC, &ts0);
+			usleep(20'000);
+			__asm__ volatile("mrs %0, cntvct_el0" : "=r" (c1));
+			clock_gettime(CLOCK_MONOTONIC, &ts1);
+
+			const s64 ns = (static_cast<s64>(ts1.tv_sec) - static_cast<s64>(ts0.tv_sec)) * 1'000'000'000ll
+				+ static_cast<s64>(ts1.tv_nsec) - static_cast<s64>(ts0.tv_nsec);
+
+			if (ns >= 5'000'000 && c1 > c0)
+			{
+				const u64 measured = static_cast<u64>(
+					(static_cast<unsigned __int128>(c1 - c0) * 1'000'000'000ull) / static_cast<u64>(ns));
+
+				if (measured && (measured > r + r / 20 || measured + measured / 20 < r))
+				{
+					return measured;
+				}
+			}
+		}
+
 		return r;
 #endif
 
