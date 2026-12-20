@@ -48,8 +48,9 @@ Unknown axis ids are BLOCKED (`UNKNOWN_AXIS`). Candidate JSON is
 
 ## Leanness metrics, axes, and guards
 
-The registry tracks 15 required metrics: the six existing performance metrics
-plus nine leanness/guard metrics collected by `tools/evolve/collect_metrics.py`.
+The registry requires 15 metrics per evaluated axis: the six existing
+performance metrics (from gate sustained evidence) plus nine leanness/guard
+metrics collected by `tools/evolve/collect_metrics.py`.
 
 | Metric | Unit | Direction | Role | Source |
 |---|---|---|---|---|
@@ -99,7 +100,8 @@ Guard semantics:
 Baseline migration: baselines captured before these metrics existed contain
 only the original six performance metrics. Because every protected metric is
 required, old baselines return `BLOCKED` / `MISSING_METRIC_EVIDENCE` until a
-fresh full 15-metric baseline is collected with the collector below.
+fresh full 15-metric baseline is collected (the nine collector metrics merged
+with the six sustained-performance metrics).
 
 ## Metric collector (`tools/evolve/collect_metrics.py`)
 
@@ -120,9 +122,15 @@ python3 tools/evolve/collect_metrics.py \
 
 Output is written deterministically as
 `json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"` with
-shape `{"axis": "leanness", "metrics": {...}}` containing exactly the nine
-metrics listed above (finite int/float values, no booleans, no extra keys).
-No output file is written when any validation fails.
+ shape `{"axis": "leanness", "metrics": {...}}` containing exactly the nine
+ metrics listed above (finite int/float values, no booleans, no extra keys).
+ No output file is written when any validation fails.
++
++The output covers the nine leanness/guard metrics only. Merge its `metrics`
++object with the six sustained-performance metrics (`mean_fps`, `p99_frame_ms`,
++`pct_over_33_3ms`, `input_to_photon_p95_ms`, `thermal_drift_pct`, `duration_s`)
++to form a full 15-metric baseline, or copy its `metrics` into a candidate and
++set `axis` to the axis being evaluated.
 
 Evidence rules:
 
