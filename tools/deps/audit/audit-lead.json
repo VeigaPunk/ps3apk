@@ -2,8 +2,8 @@
   "schema": "armsx3-deps-audit/1",
   "meta": {
     "root": "/home/vgpnk/Projects/ps3apk/.tower/worktrees/core",
-    "generated_at": "2026-12-20T04:52:39Z",
-    "git_head": "2a28d1f598f3d9e7adbd99cbe3d09287d26132d2",
+    "generated_at": "2026-12-20T04:57:12Z",
+    "git_head": "f5f2ebe4b903d1a5558a1a957b80d626a5fb3670",
     "git_branch": "tower/ps3apk/core",
     "git_dirty": false,
     "option_files": [
@@ -45,7 +45,7 @@
     ],
     "input_sha256": {
       "CMakeLists.txt": "60a03a213597e42edcb63d526d007932ef95931457877745903dfbcd78c217ad",
-      "android/configure.sh": "0a1f0942e169c6618bc38602581c65e24690533b1a018fd32d326426f708a77e",
+      "android/configure.sh": "d53a2d3d8bb78fb43a04441370566819185381b2021d4550d3c841eaa98a9f4a",
       "android/CMakeLists.txt": "22b53525e6c1ad8e1caccfffa9b15c24dcf04110d58946715bc88613608c4319",
       "android/ffmpeg.cmake": "4de628743c7c5d80ba1ad031fa926c930b31a5b3d3843405372b4f780e49d5e4",
       "android/build-ffmpeg.sh": "e5314a2fe82a0f5d1e271f97b36aae3274004c54faab8743af09359e2da095db",
@@ -63,13 +63,9 @@
   "summary": {
     "invariants_total": 13,
     "invariants_failed_errors": [
-      "INV-USE-SYSTEM",
       "INV-REMOTE-PLAY-OFF"
     ],
-    "invariant_warnings": [
-      "WARN-README-REFS",
-      "WARN-CONFIGURE-NETWORK"
-    ],
+    "invariant_warnings": [],
     "matrix_state_counts": {
       "ON": 24,
       "OFF": 5,
@@ -119,27 +115,27 @@
     },
     "USE_VULKAN": {
       "value": "ON",
-      "source": "android/configure.sh:72",
+      "source": "android/configure.sh:74",
       "configured_in_configure_sh": true
     },
     "WITH_LLVM": {
       "value": "ON",
-      "source": "android/configure.sh:82",
+      "source": "android/configure.sh:84",
       "configured_in_configure_sh": true
     },
     "BUILD_LLVM": {
       "value": "ON",
-      "source": "android/configure.sh:83",
+      "source": "android/configure.sh:85",
       "configured_in_configure_sh": true
     },
     "STATIC_LINK_LLVM": {
       "value": "ON",
-      "source": "android/configure.sh:84",
+      "source": "android/configure.sh:86",
       "configured_in_configure_sh": true
     },
     "USE_FAUDIO": {
       "value": "OFF",
-      "source": "android/configure.sh:75",
+      "source": "android/configure.sh:77",
       "configured_in_configure_sh": true
     },
     "USE_SDL": {
@@ -154,7 +150,7 @@
     },
     "USE_DISCORD_RPC": {
       "value": "OFF",
-      "source": "android/configure.sh:74",
+      "source": "android/configure.sh:76",
       "configured_in_configure_sh": true
     },
     "USE_GAMEMODE": {
@@ -169,17 +165,17 @@
     },
     "USE_LTO": {
       "value": "OFF",
-      "source": "android/configure.sh:86",
+      "source": "android/configure.sh:88",
       "configured_in_configure_sh": true
     },
     "ARMSX3_ENABLE_ZEROFG": {
       "value": "OFF",
-      "source": "android/configure.sh:79",
+      "source": "android/configure.sh:81",
       "configured_in_configure_sh": true
     },
     "ARMSX3_ENABLE_REMOTE_PLAY": {
       "value": "OFF",
-      "source": "android/configure.sh:80",
+      "source": "android/configure.sh:82",
       "configured_in_configure_sh": true
     },
     "USE_SYSTEM_CUBEB": {
@@ -194,8 +190,8 @@
     },
     "USE_SYSTEM_FAUDIO": {
       "value": "OFF",
-      "source": "CMakeLists.txt:67",
-      "configured_in_configure_sh": false
+      "source": "android/configure.sh:71",
+      "configured_in_configure_sh": true
     },
     "USE_SYSTEM_FFMPEG": {
       "value": "OFF",
@@ -229,8 +225,8 @@
     },
     "USE_SYSTEM_MVK": {
       "value": "OFF",
-      "source": "CMakeLists.txt:75",
-      "configured_in_configure_sh": false
+      "source": "android/configure.sh:72",
+      "configured_in_configure_sh": true
     },
     "USE_SYSTEM_OPENAL": {
       "value": "OFF",
@@ -344,7 +340,7 @@
       "value": "OFF",
       "normalized": "OFF",
       "file": "android/configure.sh",
-      "line": 80,
+      "line": 82,
       "text": "-DARMSX3_ENABLE_REMOTE_PLAY=OFF \\",
       "configured": true,
       "note": "android/configure.sh -D override"
@@ -354,7 +350,7 @@
       "value": "OFF",
       "normalized": "OFF",
       "file": "android/configure.sh",
-      "line": 79,
+      "line": 81,
       "text": "-DARMSX3_ENABLE_ZEROFG=OFF \\",
       "configured": true,
       "note": "android/configure.sh -D override"
@@ -364,7 +360,7 @@
       "value": "ON",
       "normalized": "ON",
       "file": "android/configure.sh",
-      "line": 87,
+      "line": 89,
       "text": "-DASMJIT_NO_SHM_OPEN=ON \\",
       "configured": true,
       "note": "android/configure.sh -D override"
@@ -384,7 +380,7 @@
       "value": "ON",
       "normalized": "ON",
       "file": "android/configure.sh",
-      "line": 83,
+      "line": 85,
       "text": "-DBUILD_LLVM=ON \\",
       "configured": true,
       "note": "android/configure.sh -D override"
@@ -814,7 +810,7 @@
       "value": "ON",
       "normalized": "ON",
       "file": "android/configure.sh",
-      "line": 84,
+      "line": 86,
       "text": "-DSTATIC_LINK_LLVM=ON \\",
       "configured": true,
       "note": "forced ON by 3rdparty/llvm/CMakeLists.txt when BUILD_LLVM=ON"
@@ -884,7 +880,7 @@
       "value": "OFF",
       "normalized": "OFF",
       "file": "android/configure.sh",
-      "line": 74,
+      "line": 76,
       "text": "-DUSE_DISCORD_RPC=OFF \\",
       "configured": true,
       "note": "android/configure.sh -D override"
@@ -894,7 +890,7 @@
       "value": "OFF",
       "normalized": "OFF",
       "file": "android/configure.sh",
-      "line": 75,
+      "line": 77,
       "text": "-DUSE_FAUDIO=OFF \\",
       "configured": true,
       "note": "android/configure.sh -D override"
@@ -914,7 +910,7 @@
       "value": "OFF",
       "normalized": "OFF",
       "file": "android/configure.sh",
-      "line": 76,
+      "line": 78,
       "text": "-DUSE_LIBEVDEV=OFF \\",
       "configured": true,
       "note": "android/configure.sh -D override"
@@ -924,7 +920,7 @@
       "value": "OFF",
       "normalized": "OFF",
       "file": "android/configure.sh",
-      "line": 86,
+      "line": 88,
       "text": "-DUSE_LTO=OFF \\",
       "configured": true,
       "note": "android/configure.sh -D override"
@@ -983,11 +979,11 @@
       "name": "USE_SYSTEM_FAUDIO",
       "value": "OFF",
       "normalized": "OFF",
-      "file": "CMakeLists.txt",
-      "line": 67,
-      "text": "option(USE_SYSTEM_FAUDIO \"Prefer system FAudio instead of the builtin one\" OFF)",
-      "configured": false,
-      "note": null
+      "file": "android/configure.sh",
+      "line": 71,
+      "text": "-DUSE_SYSTEM_FAUDIO=OFF \\",
+      "configured": true,
+      "note": "android/configure.sh -D override"
     },
     "USE_SYSTEM_FFMPEG": {
       "name": "USE_SYSTEM_FFMPEG",
@@ -1053,11 +1049,11 @@
       "name": "USE_SYSTEM_MVK",
       "value": "OFF",
       "normalized": "OFF",
-      "file": "CMakeLists.txt",
-      "line": 75,
-      "text": "option(USE_SYSTEM_MVK \"Prefer system MoltenVK instead of the builtin one\" OFF)",
-      "configured": false,
-      "note": null
+      "file": "android/configure.sh",
+      "line": 72,
+      "text": "-DUSE_SYSTEM_MVK=OFF \\",
+      "configured": true,
+      "note": "android/configure.sh -D override"
     },
     "USE_SYSTEM_OPENAL": {
       "name": "USE_SYSTEM_OPENAL",
@@ -1164,7 +1160,7 @@
       "value": "ON",
       "normalized": "ON",
       "file": "android/configure.sh",
-      "line": 72,
+      "line": 74,
       "text": "-DUSE_VULKAN=ON \\",
       "configured": true,
       "note": "android/configure.sh -D override"
@@ -1194,7 +1190,7 @@
       "value": "ON",
       "normalized": "ON",
       "file": "android/configure.sh",
-      "line": 82,
+      "line": 84,
       "text": "-DWITH_LLVM=ON \\",
       "configured": true,
       "note": "android/configure.sh -D override"
@@ -1441,7 +1437,7 @@
       "evidence": [
         {
           "file": "android/configure.sh",
-          "line": 72,
+          "line": 74,
           "text": "-DUSE_VULKAN=ON \\"
         },
         {
@@ -1559,17 +1555,17 @@
       "evidence": [
         {
           "file": "android/configure.sh",
-          "line": 82,
+          "line": 84,
           "text": "-DWITH_LLVM=ON \\"
         },
         {
           "file": "android/configure.sh",
-          "line": 83,
+          "line": 85,
           "text": "-DBUILD_LLVM=ON \\"
         },
         {
           "file": "android/configure.sh",
-          "line": 84,
+          "line": 86,
           "text": "-DSTATIC_LINK_LLVM=ON \\"
         },
         {
@@ -1759,13 +1755,13 @@
       "evidence": [
         {
           "file": "android/configure.sh",
-          "line": 75,
+          "line": 77,
           "text": "-DUSE_FAUDIO=OFF \\"
         },
         {
-          "file": "CMakeLists.txt",
-          "line": 67,
-          "text": "option(USE_SYSTEM_FAUDIO \"Prefer system FAudio instead of the builtin one\" OFF)"
+          "file": "android/configure.sh",
+          "line": 71,
+          "text": "-DUSE_SYSTEM_FAUDIO=OFF \\"
         },
         {
           "file": "3rdparty/CMakeLists.txt",
@@ -2526,7 +2522,7 @@
       "evidence": [
         {
           "file": "android/configure.sh",
-          "line": 74,
+          "line": 76,
           "text": "-DUSE_DISCORD_RPC=OFF \\"
         },
         {
@@ -2603,7 +2599,7 @@
         },
         {
           "file": "android/configure.sh",
-          "line": 79,
+          "line": 81,
           "text": "-DARMSX3_ENABLE_ZEROFG=OFF \\"
         },
         {
@@ -2654,7 +2650,7 @@
         },
         {
           "file": "android/configure.sh",
-          "line": 80,
+          "line": 82,
           "text": "-DARMSX3_ENABLE_REMOTE_PLAY=OFF \\"
         },
         {
@@ -2696,7 +2692,7 @@
       "evidence": [
         {
           "file": "android/configure.sh",
-          "line": 72,
+          "line": 74,
           "text": "-DUSE_VULKAN=ON \\"
         },
         {
@@ -2745,17 +2741,17 @@
       "evidence": [
         {
           "file": "android/configure.sh",
-          "line": 82,
+          "line": 84,
           "text": "-DWITH_LLVM=ON \\"
         },
         {
           "file": "android/configure.sh",
-          "line": 83,
+          "line": 85,
           "text": "-DBUILD_LLVM=ON \\"
         },
         {
           "file": "android/configure.sh",
-          "line": 84,
+          "line": 86,
           "text": "-DSTATIC_LINK_LLVM=ON \\"
         },
         {
@@ -2981,7 +2977,7 @@
       "evidence": [
         {
           "file": "android/configure.sh",
-          "line": 74,
+          "line": 76,
           "text": "-DUSE_DISCORD_RPC=OFF \\"
         },
         {
@@ -3010,7 +3006,7 @@
         },
         {
           "file": "android/configure.sh",
-          "line": 79,
+          "line": 81,
           "text": "-DARMSX3_ENABLE_ZEROFG=OFF \\"
         },
         {
@@ -3053,9 +3049,9 @@
     {
       "id": "INV-USE-SYSTEM",
       "title": "Every USE_SYSTEM_* option is explicitly pinned in android/configure.sh",
-      "ok": false,
+      "ok": true,
       "severity": "error",
-      "detail": "20 USE_SYSTEM_* definitions across option files; pinned=18; missing explicit pin=['USE_SYSTEM_FAUDIO', 'USE_SYSTEM_MVK'] (CMake defaults still apply, but the invariant requires explicit -D in configure.sh)",
+      "detail": "20 USE_SYSTEM_* definitions across option files; pinned=20; missing explicit pin=none (CMake defaults still apply, but the invariant requires explicit -D in configure.sh)",
       "evidence": [
         {
           "file": "android/configure.sh",
@@ -3068,9 +3064,9 @@
           "text": "-DUSE_SYSTEM_CURL=OFF \\"
         },
         {
-          "file": "CMakeLists.txt",
-          "line": 67,
-          "text": "option(USE_SYSTEM_FAUDIO \"Prefer system FAudio instead of the builtin one\" OFF)"
+          "file": "android/configure.sh",
+          "line": 71,
+          "text": "-DUSE_SYSTEM_FAUDIO=OFF \\"
         },
         {
           "file": "android/configure.sh",
@@ -3103,9 +3099,9 @@
           "text": "-DUSE_SYSTEM_MINIUPNPC=OFF \\"
         },
         {
-          "file": "CMakeLists.txt",
-          "line": 75,
-          "text": "option(USE_SYSTEM_MVK \"Prefer system MoltenVK instead of the builtin one\" OFF)"
+          "file": "android/configure.sh",
+          "line": 72,
+          "text": "-DUSE_SYSTEM_MVK=OFF \\"
         },
         {
           "file": "android/configure.sh",
@@ -3231,39 +3227,28 @@
     {
       "id": "WARN-README-REFS",
       "title": "Paths referenced by README/CMake (tools/deps/manifests/...) exist",
-      "ok": false,
+      "ok": true,
       "severity": "warning",
-      "detail": "referenced missing paths: ['tools/deps/manifests/BUILD.md', 'tools/deps/manifests/LICENSES.md', 'tools/deps/manifests/deps.json', 'tools/deps/manifests/fetch-required.sh']",
-      "evidence": [
-        {
-          "file": "android/CMakeLists.txt",
-          "line": 131,
-          "text": "\"87e8a97b50516d997defeaa168173dcd185d4022 (see tools/deps/manifests/BUILD.md)\")"
-        },
-        {
-          "file": "README.md",
-          "line": 118,
-          "text": "`tools/deps/manifests/deps.json` and `tools/deps/manifests/LICENSES.md`."
-        },
-        {
-          "file": "README.md",
-          "line": 45,
-          "text": "gitlinks (`.gitmodules` + `tools/deps/manifests/deps.json`). Two configure-time"
-        },
-        {
-          "file": "README.md",
-          "line": 37,
-          "text": "bash tools/deps/manifests/fetch-required.sh"
-        }
-      ]
+      "detail": "referenced missing paths: none",
+      "evidence": []
     },
     {
       "id": "WARN-CONFIGURE-NETWORK",
-      "title": "README \"configuring does not download anything else\" matches configure-time FetchContent",
-      "ok": false,
+      "title": "configure-time Abseil FetchContent is pinned and documented in README",
+      "ok": true,
       "severity": "warning",
-      "detail": "protobuf CMake declares FetchContent for Abseil (pinned 76bb243...) when USE_SYSTEM_PROTOBUF=OFF and no target absl::strings exists; configure downloads Absl unless -DFETCHCONTENT_SOURCE_DIR_ABSL=<checkout> is passed. README's blanket 'no download' claim needs qualification.",
+      "detail": "protobuf CMake declares FetchContent for Abseil (pinned 76bb243...) when USE_SYSTEM_PROTOBUF=OFF; README documents the pin and the -DFETCHCONTENT_SOURCE_DIR_ABSL=<checkout> offline path",
       "evidence": [
+        {
+          "file": "README.md",
+          "line": 51,
+          "text": "`76bb24329e8bf5f39704eb10d21b9a80befa7c81` (20250512.1); pass"
+        },
+        {
+          "file": "README.md",
+          "line": 52,
+          "text": "`-DFETCHCONTENT_SOURCE_DIR_ABSL=<checkout>` for an offline configure."
+        },
         {
           "file": "3rdparty/protobuf/CMakeLists.txt",
           "line": 33,
@@ -3628,7 +3613,7 @@
       },
       {
         "file": "android/configure.sh",
-        "line": 80,
+        "line": 82,
         "text": "-DARMSX3_ENABLE_REMOTE_PLAY=OFF \\"
       },
       {
@@ -4922,7 +4907,7 @@
       "severity": "MEDIUM",
       "status": "SUPPLY_CHAIN_AND_LICENSE",
       "observed": "3rdparty/protobuf/CMakeLists.txt declares FetchContent absl pinned at 76bb24329e8bf5f39704eb10d21b9a80befa7c81 when no target absl::strings exists and USE_SYSTEM_PROTOBUF=OFF; LICENSE JSON lists Abseil Apache-2.0.",
-      "issue": "Configure performs a network fetch from GitHub unless -DFETCHCONTENT_SOURCE_DIR_ABSL is supplied; contradicts README 'configuring does not download anything else'. The commit pin fixes provenance but Apache-2.0/GPLv2 compatibility remains in RISK-APACHE2-GPLV2.",
+      "issue": "Configure performs a network fetch from GitHub unless -DFETCHCONTENT_SOURCE_DIR_ABSL is supplied; README documents the pinned commit and the offline override. The commit pin fixes provenance but Apache-2.0/GPLv2 compatibility remains in RISK-APACHE2-GPLV2.",
       "evidence": [
         {
           "file": "3rdparty/protobuf/CMakeLists.txt",
@@ -4933,6 +4918,16 @@
           "file": "3rdparty/protobuf/CMakeLists.txt",
           "line": 35,
           "text": "GIT_TAG 76bb24329e8bf5f39704eb10d21b9a80befa7c81)"
+        },
+        {
+          "file": "README.md",
+          "line": 51,
+          "text": "`76bb24329e8bf5f39704eb10d21b9a80befa7c81` (20250512.1); pass"
+        },
+        {
+          "file": "README.md",
+          "line": 52,
+          "text": "`-DFETCHCONTENT_SOURCE_DIR_ABSL=<checkout>` for an offline configure."
         }
       ],
       "action": "Pin via FETCHCONTENT_SOURCE_DIR_ABSL or bundle; update README wording; add Abseil source licence text to notices."
@@ -4943,10 +4938,10 @@
     "json_exists": true,
     "json_sha256": "0eb3ed4ae22d5d556510840a816bf65f6a77a7a76cf61672b549e6caed40c516",
     "component_count": 75,
-    "basis": "3rdparty/CMakeLists.txt dependency set + .gitmodules (3rdparty/BUILD and tools/deps/manifests/deps.json absent)",
+    "basis": "tools/deps/manifests/deps.json",
     "basis_files": {
-      "tools/deps/manifests/deps.json": false,
-      "tools/deps/manifests/LICENSES.md": false,
+      "tools/deps/manifests/deps.json": true,
+      "tools/deps/manifests/LICENSES.md": true,
       "3rdparty/BUILD": false
     },
     "expected_core_components": [
@@ -5350,7 +5345,7 @@
   "shell_notices": {
     "available": true,
     "root": "/home/vgpnk/Projects/ps3apk/.tower/worktrees/shell",
-    "head": "0a582a47b3d937d2a6ec20b07aa213b929f9fa48",
+    "head": "3d6baaf9e4748b8b0411a6d45001c7559680a1f6",
     "branch": "tower/ps3apk/shell",
     "files": {
       "open_source_licenses.json": false,
@@ -5653,7 +5648,7 @@
         "evidence": [
           {
             "file": "android/configure.sh",
-            "line": 72,
+            "line": 74,
             "text": "-DUSE_VULKAN=ON \\"
           },
           {
@@ -5707,12 +5702,12 @@
         "evidence": [
           {
             "file": "android/configure.sh",
-            "line": 82,
+            "line": 84,
             "text": "-DWITH_LLVM=ON \\"
           },
           {
             "file": "android/configure.sh",
-            "line": 83,
+            "line": 85,
             "text": "-DBUILD_LLVM=ON \\"
           }
         ]
@@ -6365,8 +6360,8 @@
       "kind": "license_manifest",
       "detail": "license manifest paths missing or absent",
       "basis_files": {
-        "tools/deps/manifests/deps.json": false,
-        "tools/deps/manifests/LICENSES.md": false,
+        "tools/deps/manifests/deps.json": true,
+        "tools/deps/manifests/LICENSES.md": true,
         "3rdparty/BUILD": false
       },
       "gen_script_missing_sources": [

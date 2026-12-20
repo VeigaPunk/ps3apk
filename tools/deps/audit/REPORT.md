@@ -334,3 +334,12 @@ exit_code: 3
    `bash tools/deps/audit/so_audit.sh --root /home/vgpnk/Projects/ps3apk/.tower/worktrees/core --json /fast/scratch/ps3-android-tower/core-w2/so-audit.json`
    预期能直接暴露（若未修复）`remote_play_on_run` 未定义符号、PGO 计数器、错误 NEEDED、`libc++_shared.so` 等。
 8. **未在本次范围**：不完整编译、全量测试、设备操作均未执行；`audit.py` 仅静态解析（未读取 lead 的 `build-android/CMakeCache.txt` 作为结论依据；`so_audit.sh` 仅在产物存在时把 `CMakeCache.txt` 的 `ARMSX3_ENABLE_REMOTE_PLAY/ARMSX3_ENABLE_ZEROFG` 当作提示）。
+
+## 11. Lead 整合后复跑记录（`tower/ps3apk/core` HEAD `f5f2ebe4b9`）
+
+- 合并 w1 `7889213`、w2 `6a968a4`；lead 在 `android/configure.sh` 补 `-DUSE_SYSTEM_FAUDIO=OFF`、`-DUSE_SYSTEM_MVK=OFF`，并更新 `audit.py` 的 README Abseil 检查以匹配新 README（已明示 pinned Abseil fetch 与 `-DFETCHCONTENT_SOURCE_DIR_ABSL`）。
+- 复跑 `python3 -B tools/deps/audit/audit.py --root . --shell-root ../shell --strict`：12 项 PASS（`INV-VULKAN/LLVM/NET/AUDIO/PAD/DISCORD/ZEROFG/USE-SYSTEM/README-PINS/BACKEND-GATE`、`WARN-README-REFS`、`WARN-CONFIGURE-NETWORK`），仅 `INV-REMOTE-PLAY-OFF` FAIL，证据仅为 `android/src/armsx3-core.cpp:2625,2642`（不在 core 轴路径）。该两处在 Shell 分支 commit `577b336d8e` 已由 `#ifndef ARMSX3_NO_REMOTE_PLAY` 保护（Main 协调，待整合）。
+- `bash tools/deps/manifests/verify-pins.sh`（lead 树）：`OK=78 FAIL=0 WARN=1 SKIP=11`，`RESULT: PASS`（唯一 WARN：host 缺 `platforms/android-37`；Shell 分支 compileSdk=36 匹配 host）。
+- 实测 `ANDROID_HOME=/home/vgpnk/Android/Sdk bash android/configure.sh`：退出 0（Clang 21.0.0 / CMake 3.30.5 / android-33；`ARMSX3_ENABLE_ZEROFG=OFF`、`ARMSX3_ENABLE_REMOTE_PLAY=OFF`、`USE_VULKAN=ON`、`WITH_LLVM=ON`；Abseil `_deps/absl-src` HEAD `76bb24329e8bf5f39704eb10d21b9a80befa7c81`；FFmpeg 8.1.1 `BUILDINFO` 匹配 SHA512 缓存；`build.ninja` 中 `remote_play` 规则 0 处、`ARMSX3_NO_REMOTE_PLAY` 617 处）。`-DARMSX3_ENABLE_REMOTE_PLAY=ON` 复跑退出 0（remote_play 规则 5 处、宏 0 处）。
+- `bash tools/deps/audit/so_audit.sh --root .`：产物不存在，真实输出 `STATUS: BLOCKED`（exit 3）；`--allow-missing` exit 0，无伪造测量。
+- wolfSSL：见 `tools/deps/manifests/LICENSES.md` §4.1 与 `tools/deps/audit/NOTICE_INPUTS.md`（commit `3c5eead44904df64e6a5a1f4ebdce377d35a849a`；COPYING GPLv3 正文；LICENSING 例外列表含 `RPCS3` 可选 GPLv2；ARMSX3 作为声明 RPCS3 衍生作品为 documented basis；衍生覆盖范围与最终法律复核为 residual risk；未取得商业许可）。
