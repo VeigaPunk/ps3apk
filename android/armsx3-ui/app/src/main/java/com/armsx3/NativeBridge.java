@@ -84,4 +84,7 @@ public final class NativeBridge {
     public static native String rpcnDelHost(String desc, String host);
     public static native void rpcnResetHosts();
     public static native void rpcnSetIpv6(boolean enabled);
+
+    public static native String settingsGet(String path);
+    public static native boolean settingsSet(String path, String value);
 }

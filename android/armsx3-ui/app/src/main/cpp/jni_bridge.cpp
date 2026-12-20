@@ -59,6 +59,8 @@ struct CoreApi {
                              std::string_view host) = nullptr;
   void (*rpcnResetHosts)() = nullptr;
   void (*rpcnSetIpv6)(bool enabled) = nullptr;
+  std::string (*settingsGet)(std::string_view path) = nullptr;
+  bool (*settingsSet)(std::string_view path, std::string_view value) = nullptr;
   bool (*startMainThreadProcessor)(JNIEnv *env) = nullptr;
   bool (*processCompilationQueue)(JNIEnv *env) = nullptr;
 
@@ -214,6 +216,8 @@ Java_com_armsx3_NativeBridge_openCore(JNIEnv *env, jclass, jstring path) {
   ARMSX3_RESOLVE_REQUIRED(rpcnDelHost, "_armsx3_rpcnDelHost");
   ARMSX3_RESOLVE_REQUIRED(rpcnResetHosts, "_armsx3_rpcnResetHosts");
   ARMSX3_RESOLVE_REQUIRED(rpcnSetIpv6, "_armsx3_rpcnSetIpv6");
+  ARMSX3_RESOLVE_OPTIONAL(settingsGet, "_armsx3_settingsGet");
+  ARMSX3_RESOLVE_OPTIONAL(settingsSet, "_armsx3_settingsSet");
   ARMSX3_RESOLVE_REQUIRED(startMainThreadProcessor,
                            "_armsx3_startMainThreadProcessor");
   ARMSX3_RESOLVE_REQUIRED(processCompilationQueue,
@@ -706,6 +710,28 @@ Java_com_armsx3_NativeBridge_rpcnSetIpv6(JNIEnv *, jclass, jboolean enabled) {
   if (auto fn = core_fn(&CoreApi::rpcnSetIpv6)) {
     fn(enabled != JNI_FALSE);
   }
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_armsx3_NativeBridge_settingsGet(JNIEnv *env, jclass, jstring path) {
+  auto fn = core_fn(&CoreApi::settingsGet);
+  if (!fn) {
+    return to_jstring(env, "");
+  }
+  const std::string path_str = jstring_to_string(env, path);
+  return to_jstring(env, fn(path_str));
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_armsx3_NativeBridge_settingsSet(JNIEnv *env, jclass, jstring path,
+                                         jstring value) {
+  auto fn = core_fn(&CoreApi::settingsSet);
+  if (!fn) {
+    return JNI_FALSE;
+  }
+  const std::string path_str = jstring_to_string(env, path);
+  const std::string value_str = jstring_to_string(env, value);
+  return to_jboolean(fn(path_str, value_str));
 }
 
 extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *, void *) {

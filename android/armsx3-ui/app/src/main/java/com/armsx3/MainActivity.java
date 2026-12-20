@@ -58,7 +58,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private static final int REQ_GAME = 1002;
     private static final String FIRMWARE_REL = "config/dev_flash/vsh/module/vsh.self";
     private static final String RPCN_NOTE =
-            "Custom RPCN server and saved host entries are supported; DNS uses the system resolver (no custom DNS override). "
+            "Custom RPCN server and saved host entries are supported. "
+                    + "Use Network below for DNS and IP swap overrides (saved to config.yml; applied on next boot). "
                     + "Save config stores host/NPID/token/IPv6; Sign in (test) derives and saves the password.";
     private static final long POLL_MS = 500L;
     private static final long FRAME_MS = 1000L;
@@ -87,6 +88,10 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private EditText rpcnPassword;
     private EditText rpcnToken;
     private CheckBox rpcnIpv6;
+    private EditText netDns;
+    private EditText netSwap;
+    private CheckBox netEnabled;
+    private TextView netStatusView;
     private EditText serverDesc;
     private EditText serverHost;
     private Button diagnosticsButton;
@@ -531,6 +536,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             updateStatusUi(state, title, compileState);
         });
         refreshRpcnFromCore(true);
+        refreshNetworkFromCore();
     }
 
     private void startProcessorThread(String name, Runnable body) {
@@ -972,6 +978,24 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT));
         add(content, addRow, 6);
+
+        add(content, section("Network"), 18);
+        add(content, label(
+                "DNS and IP swap overrides are written to config.yml and applied on the next boot. "
+                        + "IP swap syntax: host=ip&&host2=ip2.",
+                12, Color.LTGRAY, false), 2);
+        netDns = edit("DNS address (e.g. 8.8.8.8)",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        add(content, netDns, 8);
+        netSwap = edit("IP swap list (host=ip&&host2=ip2)", InputType.TYPE_CLASS_TEXT);
+        add(content, netSwap, 4);
+        netEnabled = new CheckBox(this);
+        netEnabled.setText("Internet enabled (Connected)");
+        netEnabled.setTextColor(Color.WHITE);
+        add(content, netEnabled, 4);
+        add(content, button("Save network settings", v -> onNetworkSaveClicked()), 6);
+        netStatusView = label("", 12, Color.WHITE, false);
+        add(content, netStatusView, 6);
 
         add(content, section("Diagnostics"), 18);
         diagnosticsButton = button("Refresh systemInfo()", v -> refreshSystemInfo());
@@ -1482,6 +1506,94 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } catch (Throwable ignored) {
         }
         GateLog.event("net", f);
+    }
+
+    private void refreshNetworkFromCore() {
+        if (!coreReady()) {
+            postUi(() -> {
+                if (netStatusView != null) {
+                    netStatusView.setText("Network settings unavailable: core not loaded.");
+                }
+            });
+            return;
+        }
+        String dnsJson = "";
+        String swapJson = "";
+        String netJson = "";
+        try {
+            dnsJson = safe(NativeBridge.settingsGet("Net@@DNS address"));
+            swapJson = safe(NativeBridge.settingsGet("Net@@IP swap list"));
+            netJson = safe(NativeBridge.settingsGet("Net@@Internet enabled"));
+        } catch (Throwable t) {
+            Log.w(TAG, "Network settings probe failed: " + t);
+        }
+        final String dns = dnsJson;
+        final String swap = swapJson;
+        final String net = netJson;
+        postUi(() -> applyNetworkState(dns, swap, net));
+    }
+
+    private static String settingsValue(String json) {
+        if (json == null || json.isEmpty()) return "";
+        try {
+            JSONObject o = new JSONObject(json);
+            return o.optString("value", "");
+        } catch (Throwable ignored) {
+            return "";
+        }
+    }
+
+    private void applyNetworkState(String dnsJson, String swapJson, String netJson) {
+        if (netStatusView == null) return;
+        String dns = settingsValue(dnsJson);
+        String swap = settingsValue(swapJson);
+        String internet = settingsValue(netJson);
+        if (netDns != null && !dns.isEmpty()) netDns.setText(dns);
+        if (netSwap != null) netSwap.setText(swap);
+        if (netEnabled != null) netEnabled.setChecked("Connected".equals(internet));
+        netStatusView.setText("Network: " + (internet.isEmpty() ? "unknown" : internet)
+                + " · DNS " + (dns.isEmpty() ? "(default)" : dns)
+                + " · IP swaps " + (swap.isEmpty() ? "0" : swap.split("&&").length)
+                + " (next boot)");
+    }
+
+    private void setNetworkStatusText(String text) {
+        if (netStatusView != null) netStatusView.setText(text != null ? text : "");
+    }
+
+    private void onNetworkSaveClicked() {
+        if (!coreReady()) {
+            setNetworkStatusText("Network settings unavailable: core not loaded.");
+            return;
+        }
+        final String dns = netDns != null ? netDns.getText().toString().trim() : "";
+        final String swap = netSwap != null ? netSwap.getText().toString().trim() : "";
+        final boolean internet = netEnabled != null && netEnabled.isChecked();
+        setNetworkStatusText("Saving network settings…");
+        workerExecute(() -> {
+            boolean ok = true;
+            String err = "";
+            try {
+                ok &= NativeBridge.settingsSet("Net@@DNS address", JSONObject.quote(dns));
+                ok &= NativeBridge.settingsSet("Net@@IP swap list", JSONObject.quote(swap));
+                ok &= NativeBridge.settingsSet("Net@@Internet enabled",
+                        JSONObject.quote(internet ? "Connected" : "Disconnected"));
+            } catch (Throwable t) {
+                ok = false;
+                err = String.valueOf(t);
+            }
+            final boolean saved = ok;
+            final String failure = err;
+            postUi(() -> {
+                if (saved) {
+                    setNetworkStatusText("Network settings saved. Restart the game for changes to take effect.");
+                    refreshNetworkFromCore();
+                } else {
+                    setNetworkStatusText("Network settings not saved"
+                            + (failure.isEmpty() ? " (stop the running game and retry)." : ": " + failure));
+                }
+            });
+        });
     }
 
     private void refreshRpcnFromCore(boolean prefillFields) {
