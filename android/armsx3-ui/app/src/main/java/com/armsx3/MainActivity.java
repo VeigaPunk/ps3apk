@@ -151,6 +151,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             showCoreFailure("Native JNI shim libarmsx3-jni.so failed to load"
                     + (coreErrorText.isEmpty() ? "." : ": " + coreErrorText));
             emitSessionStart("jni_load_failed", coreErrorText);
+            emitCoreBootEvent(false, "jni_load_failed", coreErrorText, false, "");
             updateFirmwareUi(isFirmwarePresent());
             updateStatusUi(0, "", 0);
             updateDiagnostics();
@@ -425,6 +426,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 coreVersionText = ver;
                 showCoreFailure("Core library failed to open from " + corePath);
                 emitSessionStart("core_open_failed", err);
+                emitCoreBootEvent(false, "core_open_failed", err, false, "");
                 updateFirmwareUi(isFirmwarePresent());
                 updateDiagnostics();
                 updateStatusUi(0, "", 0);
@@ -453,6 +455,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 coreVersionText = ver;
                 showCoreFailure("Core initialize() failed: " + err);
                 emitSessionStart("init_failed", err);
+                emitCoreBootEvent(false, "init_failed", err, false, "");
                 updateFirmwareUi(isFirmwarePresent());
                 updateDiagnostics();
                 updateStatusUi(0, "", 0);
@@ -483,18 +486,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         postUi(() -> {
             clearErrorBanner();
             emitSessionStart("ok", "");
-            JSONObject bf = new JSONObject();
-            try {
-                bf.put("kind", "core_init");
-                bf.put("ok", true);
-                bf.put("core_version", ver);
-                bf.put("state", NativeBridge.getState());
-                bf.put("firmware_present", isFirmwarePresent());
-                bf.put("games_collected", col);
-                if (!colErr.isEmpty()) bf.put("collect_error", colErr);
-            } catch (Throwable ignored) {
-            }
-            GateLog.event("boot", bf);
+            emitCoreBootEvent(true, "ok", "", col, colErr);
             attachSurfaceIfReady();
             renderGames();
             updateFirmwareUi(isFirmwarePresent());
@@ -605,6 +597,30 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         } catch (Throwable ignored) {
         }
         GateLog.event("session_start", f);
+    }
+
+    private void emitCoreBootEvent(boolean ok, String stage, String error,
+            boolean collected, String collectErr) {
+        JSONObject f = new JSONObject();
+        try {
+            f.put("kind", "core_init");
+            f.put("ok", ok);
+            f.put("stage", safe(stage));
+            f.put("core_loaded", coreLoaded);
+            f.put("initialized", initialized);
+            f.put("core_version", safe(coreVersionText));
+            f.put("firmware_present", isFirmwarePresent());
+            if (error != null && !error.isEmpty()) f.put("error", error);
+            if (ok) {
+                f.put("games_collected", collected);
+                if (collectErr != null && !collectErr.isEmpty()) {
+                    f.put("collect_error", collectErr);
+                }
+                if (coreReady()) f.put("state", NativeBridge.getState());
+            }
+        } catch (Throwable ignored) {
+        }
+        GateLog.event("boot", f);
     }
 
     private void emitPause(String reason) {
