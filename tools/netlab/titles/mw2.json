@@ -1,0 +1,189 @@
+{
+  "schema": "ps3apk.netlab.title_profile.v1",
+  "title_id": "mw2",
+  "name": "Call of Duty: Modern Warfare 2",
+  "platform": "PS3",
+  "release_year": 2009,
+  "evidence_policy": {
+    "labels": ["SOURCE", "MEASURED", "INFERENCE"],
+    "rule": "Service availability is not authentication; authentication is not matchmaking; matchmaking is not a joined match; a measured listener is not a login or session.",
+    "observed_claims": {
+      "auth_login": "not_tested",
+      "lobby": "not_tested",
+      "matchmaking": "not_tested",
+      "joined_match": "not_tested",
+      "peer_play": "not_tested"
+    }
+  },
+  "title_update": {
+    "online_baseline": "v01.14",
+    "latest_patchset": "T13",
+    "evidence": "SOURCE",
+    "source": "R19 (RPCS3 Compatibility List, accessed 2026-12-20; Sony CDN HEAD 2026-12-20)",
+    "notes": "Required update baseline for any future online stage test: latest patchset T13 Update v01.14 for BLES00683/BLUS30377 and v01.14 for digital NPEB00731/NPUB30585. The Sony-signed update PKG is not redistributed by this project and must be user-supplied. This baseline is not a success claim.",
+    "pkg_head_measurement": {
+      "evidence": "MEASURED",
+      "measured_at": "2026-12-20",
+      "http_status": 200,
+      "content_length": 17372992,
+      "note": "HEAD only on public Sony CDN; no download and no game protocol bytes sent."
+    }
+  },
+  "rpcn_compatibility": {
+    "compatible": false,
+    "connects": false,
+    "create_join_lobbies": false,
+    "match_with_others": false,
+    "online_features_working": false,
+    "requires_custom_servers": "not_available",
+    "evidence": "SOURCE",
+    "captured_at": "2026-12-20",
+    "source": "RPCS3 Wiki RPCN Compatibility List",
+    "row": "Call of Duty: Modern Warfare 2 | 1.14 | N/A | No | No | No | No | Not available",
+    "notes": "RPCN does not restore official MW2 multiplayer; RPCN-issued tickets are community-issued and not Sony-signed."
+  },
+  "ports": {
+    "tcp": [
+      {
+        "range": "3478-3480",
+        "ports": [3478, 3479, 3480],
+        "role": "psn_nat_port_forwarding",
+        "evidence": "SOURCE",
+        "source": "PortForward MW2 PS3 port list (updated 2024-02-28); R19 PSN requirement notes",
+        "notes": "PSN identity/signaling side ports; not evidence of publisher authentication or matchmaking."
+      },
+      {
+        "range": "5223",
+        "ports": [5223],
+        "role": "psn_port_forwarding",
+        "evidence": "SOURCE",
+        "source": "PortForward MW2 PS3 port list (updated 2024-02-28); R19 PSN requirement notes",
+        "notes": "PSN side port; not evidence of publisher authentication or matchmaking."
+      },
+      {
+        "range": "8080",
+        "ports": [8080],
+        "role": "nat_port_forwarding",
+        "evidence": "SOURCE",
+        "source": "PortForward MW2 PS3 port list (updated 2024-02-28)",
+        "notes": "Listed for NAT/port-forwarding; not measured in this lane."
+      },
+      {
+        "range": "3074",
+        "ports": [3074],
+        "role": "demonware_auth_lobby_outbound",
+        "evidence": "MEASURED",
+        "measured_at": "2026-12-20",
+        "source": "R19 DNS/TCP probe 2026-12-20: auth and lsg.live hostnames accepted TCP 3074; protocol source confirms auth/lobby use TCP 3074",
+        "notes": "Listener reachability only; does not represent authentication, lobby, matchmaking, joined match, or peer play."
+      },
+      {
+        "range": "3074",
+        "ports": [3074],
+        "role": "legacy_community_port_forwarding",
+        "evidence": "SOURCE",
+        "source": "R19 protocol evidence; older community/Activision-sourced port tables include TCP 3074",
+        "notes": "Peer host connectivity fallback; online reachability requires outbound TCP 3074 to Demonware auth/lobby."
+      }
+    ],
+    "udp": [
+      {
+        "range": "3074",
+        "ports": [3074],
+        "role": "gameplay_peer_host_and_nat_discovery",
+        "evidence": "SOURCE",
+        "source": "R19 protocol evidence (UDP 3074 IP discovery, NAT discovery, bandwidth test; game binds UDP 3074/3075 first); PortForward MW2 PS3 port list",
+        "notes": "Inbound UDP 3074 is required for hosting and peer gameplay; UDP was not measured in R19."
+      },
+      {
+        "range": "3075",
+        "ports": [3075],
+        "role": "gameplay_peer_host_bind",
+        "evidence": "SOURCE",
+        "source": "R19 protocol evidence (mw2-ps3-server server/dwserver.py notes the game binds UDP 3074/3075 first)",
+        "notes": "Inbound UDP 3075 where possible; UDP was not measured in R19."
+      },
+      {
+        "range": "3478-3479",
+        "ports": [3478, 3479],
+        "role": "nat_traversal_psn",
+        "evidence": "SOURCE",
+        "source": "PortForward MW2 PS3 port list (updated 2024-02-28); R19 PSN requirement notes",
+        "notes": "NAT traversal/PSN signaling; UDP was not measured in R19."
+      },
+      {
+        "range": "3658",
+        "ports": [3658],
+        "role": "ps3_p2p_signaling_voice",
+        "evidence": "SOURCE",
+        "source": "PortForward MW2 PS3 port list (updated 2024-02-28); R17 notes SCE_NP_PORT=3658 for P2P sockets",
+        "notes": "Direct PS3-to-PS3 signaling/voice transport; UDP was not measured in R19."
+      }
+    ]
+  },
+  "official_endpoints": [
+    {
+      "hostname": "mw2-ps3-auth.mmp3.demonware.net",
+      "role": "publisher_auth_listener_informational",
+      "status": "informational",
+      "evidence": "MEASURED",
+      "measured_at": "2026-12-20",
+      "measurement": "DNS resolved to 185.34.107.28; TCP 3074 accepted a connection; no game protocol bytes sent",
+      "dns_ipv4": "185.34.107.28",
+      "tcp_3074": "open",
+      "listener_only": true,
+      "reachability_only": true,
+      "reachability_scope": "measured_listener_only_2026-12-20",
+      "not_representing": ["auth", "lobby", "match"],
+      "proof_boundary": "measured listener only (2026-12-20); not evidence of authentication, lobby, matchmaking, joined match, or peer play",
+      "does_not_represent": ["auth_login", "lobby", "matchmaking", "joined_match", "peer_play"],
+      "hostname_usage": "static_metadata_only_never_resolve_or_connect_in_tests"
+    },
+    {
+      "hostname": "mw2-ps3-lsg.live.mmp3.demonware.net",
+      "role": "publisher_lsg_listener_informational",
+      "status": "informational",
+      "evidence": "MEASURED",
+      "measured_at": "2026-12-20",
+      "measurement": "DNS resolved to 185.34.107.69; TCP 3074 accepted a connection; no game protocol bytes sent",
+      "dns_ipv4": "185.34.107.69",
+      "tcp_3074": "open",
+      "listener_only": true,
+      "reachability_only": true,
+      "reachability_scope": "measured_listener_only_2026-12-20",
+      "not_representing": ["auth", "lobby", "match"],
+      "proof_boundary": "measured listener only (2026-12-20); not evidence of authentication, lobby, matchmaking, joined match, or peer play",
+      "does_not_represent": ["auth_login", "lobby", "matchmaking", "joined_match", "peer_play"],
+      "hostname_usage": "static_metadata_only_never_resolve_or_connect_in_tests"
+    }
+  ],
+  "replacement_server": "source_only",
+  "replacement_server_details": {
+    "status": "source_only",
+    "evidence": "SOURCE",
+    "project": "elliot1377/mw2-ps3-server",
+    "commit": "2b987d61498c385c8a27918917841e96a9f4a63d",
+    "license": "MIT",
+    "implemented": false,
+    "validated": false,
+    "full_match_verified": false,
+    "description": "Behavior reference only for auth/LSG/storage/matchmaking/UDP IP+NAT discovery; not implemented in this repository and not validated by this lab.",
+    "security_caveat": {
+      "ticket_signature_validation": "unverified",
+      "evidence": "SOURCE",
+      "open_issues": [1, 2],
+      "note": "Open issue #1 reports that NpTicket is not validated; issue #2 proposes XI5 signature validation against PSN/RPCN. Treat any public deployment as unsafe and untrusted until signature validation lands."
+    },
+    "notes": "Project self-tests cover protocol handlers only; independent two-client full-match join and ticket-signature hardening remain UNKNOWN."
+  },
+  "replacement_server_evidence": "source_only",
+  "protocol_notes": {
+    "evidence": "SOURCE",
+    "source": "R19: elliot1377/mw2-ps3-server docs/PROTOCOL.md (reverse-engineered from BLES00686 EBOOT update 1.14, commit 2b987d61498c385c8a27918917841e96a9f4a63d)",
+    "notes": [
+      "Three layers are separate: Sony PSN identity/NP ticket; Activision/Demonware publisher services (auth, lobby, storage/playlists, matchmaking, stats, IP/NAT discovery); peer-hosted gameplay traffic.",
+      "Auth and lobby use TCP 3074; UDP 3074 carries IP discovery, NAT discovery, and bandwidth test; the game binds UDP 3074/3075 for peer gameplay.",
+      "Demonware's auth and live-lsg TCP 3074 listeners were measured open on 2026-12-20; this says nothing about authentication success, lobby entry, matchmaking, or a joined match."
+    ]
+  }
+}

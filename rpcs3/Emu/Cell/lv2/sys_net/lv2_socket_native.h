@@ -77,5 +77,6 @@ private:
 	s32 max_ttl = 64;
 
 	u16 bound_port = 0;
+	s32 so_dontfrag = 0;
 	bool feign_tcp_conn_failure = false; // Savestate load related
 };

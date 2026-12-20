@@ -5,6 +5,7 @@
 #include "Emu/NP/np_handler.h"
 #include "lv2_socket_native.h"
 #include "sys_net_helpers.h"
+#include "sys_net_policy.h"
 
 #ifdef _WIN32
 constexpr SOCKET invalid_socket = INVALID_SOCKET;
@@ -158,21 +159,16 @@ s32 lv2_socket_native::bind(const sys_net_sockaddr& addr)
 		sys_net.error("Calling socket::bind() from a previously connected socket!");
 	}
 
+	const u16 guest_port = psa_in->sin_port.value();
+	const u16 host_port = sys_net_policy::host_bind_port(type, guest_port);
+
 	::sockaddr_in native_addr{};
 	native_addr.sin_family      = AF_INET;
-	native_addr.sin_port        = std::bit_cast<u16>(psa_in->sin_port);
+	native_addr.sin_port        = std::bit_cast<u16, be_t<u16>>(host_port);
 	native_addr.sin_addr.s_addr = saddr;
 	::socklen_t native_addr_len = sizeof(native_addr);
 
-	// Note that this is a hack(TODO)
-	// ATM we don't support binding 3658 udp because we use it for the p2ps main socket
-	// Only Fat Princess is known to do this to my knowledge
-	if (psa_in->sin_port == 3658 && type == SYS_NET_SOCK_DGRAM)
-	{
-		native_addr.sin_port = std::bit_cast<u16, be_t<u16>>(3659);
-	}
-
-	sys_net.warning("[Native] Trying to bind %s:%d", native_addr.sin_addr, std::bit_cast<be_t<u16>, u16>(native_addr.sin_port));
+	sys_net.warning("[Native] Trying to bind %s:%d", native_addr.sin_addr, host_port);
 
 	if (::bind(native_socket, reinterpret_cast<struct sockaddr*>(&native_addr), native_addr_len) == 0)
 	{
@@ -201,7 +197,7 @@ s32 lv2_socket_native::bind(const sys_net_sockaddr& addr)
 	auto error = get_last_error(false);
 
 #ifdef __linux__
-	if (error == SYS_NET_EACCES && std::bit_cast<be_t<u16>, u16>(native_addr.sin_port) < 1024)
+	if (error == SYS_NET_EACCES && guest_port < 1024)
 	{
 		sys_net.error("The game tried to bind a port < 1024 which is privileged on Linux\n"
 					  "Consider setting rpcs3 privileges for it with: setcap 'cap_net_bind_service=+ep' /path/to/rpcs3");
@@ -564,12 +560,9 @@ std::tuple<s32, lv2_socket::sockopt_data, u32> lv2_socket_native::getsockopt(s32
 		}
 		case SYS_NET_IP_DONTFRAG:
 		{
-#ifdef _WIN32
-			native_opt = IP_DONTFRAGMENT;
-#else
-			native_opt = IP_DF;
-#endif
-			break;
+			out_val._int = so_dontfrag;
+			out_len = sizeof(s32);
+			return {CELL_OK, out_val, out_len};
 		}
 		default:
 		{
@@ -637,6 +630,7 @@ s32 lv2_socket_native::setsockopt(s32 level, s32 optname, const std::vector<u8>&
 #endif
 
 	native_int = *reinterpret_cast<const be_t<s32>*>(optval.data());
+	const s32 requested_int = native_int;
 
 	if (level == SYS_NET_SOL_SOCKET)
 	{
@@ -854,8 +848,12 @@ s32 lv2_socket_native::setsockopt(s32 level, s32 optname, const std::vector<u8>&
 		{
 #ifdef _WIN32
 			native_opt = IP_DONTFRAGMENT;
+#elif defined(__linux__)
+			// IP_DF is an IPv4 header flag, not a socket option on Linux/Android.
+			native_opt = IP_MTU_DISCOVER;
+			native_int = requested_int ? IP_PMTUDISC_DO : IP_PMTUDISC_DONT;
 #else
-			native_opt = IP_DF;
+			native_opt = IP_DONTFRAG;
 #endif
 			break;
 		}
@@ -874,10 +872,27 @@ s32 lv2_socket_native::setsockopt(s32 level, s32 optname, const std::vector<u8>&
 
 	if (::setsockopt(native_socket, native_level, native_opt, static_cast<const char*>(native_val), native_len) == 0)
 	{
+		if (level == SYS_NET_IPPROTO_IP && optname == SYS_NET_IP_DONTFRAG)
+		{
+			so_dontfrag = requested_int ? 1 : 0;
+		}
+
 		return {};
 	}
 
-	return -get_last_error(false);
+	const int native_error = get_native_error();
+
+#ifndef _WIN32
+	// PS3 accepts IP_DONTFRAG; older kernels or BSDs without the translated
+	// option must not make guest setup fail.
+	if (level == SYS_NET_IPPROTO_IP && optname == SYS_NET_IP_DONTFRAG && native_error == ENOPROTOOPT)
+	{
+		so_dontfrag = requested_int ? 1 : 0;
+		return {};
+	}
+#endif
+
+	return -convert_error(false, native_error);
 }
 
 s32 lv2_socket_native::listen(s32 backlog)
@@ -918,14 +933,14 @@ std::optional<std::tuple<s32, std::vector<u8>, sys_net_sockaddr>> lv2_socket_nat
 	{
 		auto& nph         = g_fxo->get<named_thread<np::np_handler>>();
 		const auto packet = dnshook.get_dns_packet(lv2_id);
-		ensure(packet.size() <= len);
-		memcpy(res_buf.data(), packet.data(), packet.size());
+		const usz copy_size = sys_net_policy::truncate_datagram_size(packet.size(), len);
+		memcpy(res_buf.data(), packet.data(), copy_size);
 		native_addr.ss_family                                             = AF_INET;
 		(reinterpret_cast<::sockaddr_in*>(&native_addr))->sin_port        = std::bit_cast<u16, be_t<u16>>(53); // htons(53)
 		(reinterpret_cast<::sockaddr_in*>(&native_addr))->sin_addr.s_addr = nph.get_dns_ip();
 		const auto sn_addr                                                = native_addr_to_sys_net_addr(native_addr);
 
-		return {{::narrow<s32>(packet.size()), res_buf, sn_addr}};
+		return {{::narrow<s32>(copy_size), res_buf, sn_addr}};
 	}
 
 	if (flags & SYS_NET_MSG_PEEK)

@@ -4,6 +4,7 @@
 #include "Emu/Cell/PPUThread.h"
 #include "lv2_socket.h"
 #include "sys_net_helpers.h"
+#include "sys_net_policy.h"
 #include "network_context.h"
 
 #ifdef _WIN32
@@ -28,76 +29,15 @@ int get_native_error()
 sys_net_error convert_error(bool is_blocking, int native_error, [[maybe_unused]] bool is_connecting)
 {
 	// Convert the error code for socket functions to a one for sys_net
-	sys_net_error result{};
-	const char* name{};
+	const auto mapped = sys_net_policy::map_native_error(native_error);
 
-#ifdef _WIN32
-#define ERROR_CASE(error)         \
-	case WSA##error:              \
-		result = SYS_NET_##error; \
-		name = #error;            \
-		break;
-#else
-#define ERROR_CASE(error)         \
-	case error:                   \
-		result = SYS_NET_##error; \
-		name = #error;            \
-		break;
-#endif
-	switch (native_error)
+	if (!mapped)
 	{
-#ifndef _WIN32
-		ERROR_CASE(ENOENT);
-		ERROR_CASE(ENOMEM);
-		ERROR_CASE(EBUSY);
-		ERROR_CASE(ENOSPC);
-		ERROR_CASE(EPIPE);
-#endif
-
-		// TODO: We don't currently support EFAULT or EINTR
-		// ERROR_CASE(EFAULT);
-		// ERROR_CASE(EINTR);
-
-		ERROR_CASE(EBADF);
-		ERROR_CASE(EACCES);
-		ERROR_CASE(EINVAL);
-		ERROR_CASE(EMFILE);
-		ERROR_CASE(EWOULDBLOCK);
-		ERROR_CASE(EINPROGRESS);
-		ERROR_CASE(EALREADY);
-		ERROR_CASE(EDESTADDRREQ);
-		ERROR_CASE(EMSGSIZE);
-		ERROR_CASE(EPROTOTYPE);
-		ERROR_CASE(ENOPROTOOPT);
-		ERROR_CASE(EPROTONOSUPPORT);
-		ERROR_CASE(EOPNOTSUPP);
-		ERROR_CASE(EPFNOSUPPORT);
-		ERROR_CASE(EAFNOSUPPORT);
-		ERROR_CASE(EADDRINUSE);
-		ERROR_CASE(EADDRNOTAVAIL);
-		ERROR_CASE(ENETDOWN);
-		ERROR_CASE(ENETUNREACH);
-		ERROR_CASE(ECONNABORTED);
-		ERROR_CASE(ECONNRESET);
-		ERROR_CASE(ENOBUFS);
-		ERROR_CASE(EISCONN);
-		ERROR_CASE(ENOTCONN);
-		ERROR_CASE(ESHUTDOWN);
-		ERROR_CASE(ETOOMANYREFS);
-		ERROR_CASE(ETIMEDOUT);
-		ERROR_CASE(ECONNREFUSED);
-		ERROR_CASE(EHOSTDOWN);
-		ERROR_CASE(EHOSTUNREACH);
-#ifdef _WIN32
-	// Windows likes to be special with unique errors
-	case WSAENETRESET:
-		result = SYS_NET_ECONNRESET;
-		name = "WSAENETRESET";
-		break;
-#endif
-	default:
 		fmt::throw_exception("sys_net get_last_error(is_blocking=%d, native_error=%d): Unknown/illegal socket error", is_blocking, native_error);
 	}
+
+	const sys_net_error result = mapped->code;
+	const char* name = mapped->name;
 
 #ifdef _WIN32
 	if (is_connecting)
@@ -124,7 +64,6 @@ sys_net_error convert_error(bool is_blocking, int native_error, [[maybe_unused]]
 	}
 
 	return result;
-#undef ERROR_CASE
 }
 
 sys_net_error get_last_error(bool is_blocking, bool is_connecting)
@@ -185,17 +124,8 @@ sys_net_sockaddr native_addr_to_sys_net_addr(const ::sockaddr_storage& native_ad
 
 bool is_ip_public_address(const ::sockaddr_in& addr)
 {
-	const u8* ip = reinterpret_cast<const u8*>(&addr.sin_addr.s_addr);
-
-	if ((ip[0] == 10) ||
-		(ip[0] == 127) ||
-		(ip[0] == 172 && (ip[1] >= 16 && ip[1] <= 31)) ||
-		(ip[0] == 192 && ip[1] == 168))
-	{
-		return false;
-	}
-
-	return true;
+	const auto* ip = reinterpret_cast<const u8*>(&addr.sin_addr.s_addr);
+	return sys_net_policy::is_public_ipv4({ip[0], ip[1], ip[2], ip[3]});
 }
 
 u32 network_clear_queue(ppu_thread& ppu)

@@ -3,8 +3,8 @@
 #include <unordered_map>
 #include <queue>
 #include <vector>
-#include <optional>
 
+#include "Emu/NP/np_dnshook_protocol.h"
 #include "util/types.hpp"
 #include "Utilities/mutex.h"
 
@@ -25,11 +25,8 @@ namespace np
 		s32 analyze_dns_packet(s32 s, const u8* buf, u32 len);
 
 	private:
-		std::optional<u32> get_redir(const std::string& hostname);
-
-	private:
 		shared_mutex mutex;
 		std::unordered_map<s32, std::queue<std::vector<u8>>> m_dns_spylist;
-		std::vector<std::pair<std::string, u32>> m_redirs;
+		std::vector<dnshook_protocol::swap_entry> m_redirs;
 	};
 } // namespace np
