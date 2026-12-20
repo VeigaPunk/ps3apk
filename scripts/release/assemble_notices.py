@@ -25,7 +25,6 @@ SIMPLE = {
     "SoundTouch": ("LGPL-2.1", ["3rdparty/SoundTouch/soundtouch/COPYING.TXT"]),
     "asmjit": ("Zlib", ["3rdparty/asmjit/asmjit/LICENSE.md"]),
     "cubeb": ("ISC", ["3rdparty/cubeb/cubeb/LICENSE"]),
-    "curl": ("curl", ["3rdparty/curl/curl/COPYING"]),
     "fusion": ("MIT", ["3rdparty/fusion/fusion/LICENSE.md"]),
     "glslang": ("BSD-3-Clause and other licenses in LICENSE.txt", ["3rdparty/glslang/glslang/LICENSE.txt"]),
     "hidapi": ("BSD-3-Clause (selected from tri-license)", ["3rdparty/hidapi/hidapi/LICENSE-bsd.txt"]),

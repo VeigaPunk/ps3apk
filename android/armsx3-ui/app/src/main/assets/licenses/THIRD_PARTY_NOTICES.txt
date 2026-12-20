@@ -14,8 +14,6 @@ asmjit — Zlib
   assets/licenses/third-party/asmjit.txt sha256:a80880a56c0f7f1e8cf838544ff193d30e66dd562c117e07acba58c9063c62f9
 cubeb — ISC
   assets/licenses/third-party/cubeb.txt sha256:44c6b5ae5ec3fe2fbc608b00e6f4896f4d2d5c7e525fcbaa3eaa3cf2f3d5a983
-curl — curl
-  assets/licenses/third-party/curl.txt sha256:82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681
 FFmpeg — LGPL-2.1-or-later (no --enable-gpl/--enable-nonfree)
   assets/licenses/third-party/ffmpeg.txt sha256:246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30
   Statically linked; LGPL-2.1 source and relinking obligations apply.
