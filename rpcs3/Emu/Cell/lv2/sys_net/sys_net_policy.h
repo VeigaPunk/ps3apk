@@ -5,11 +5,11 @@
 #include <cstdint>
 #include <optional>
 
-#include "Emu/Cell/lv2/sys_net.h"
-
 #ifdef _WIN32
 #include <winsock2.h>
 #endif
+
+#include "Emu/Cell/lv2/sys_net.h"
 
 // Small, dependency-free policy decisions shared by sys_net and its standalone
 // tests. Android divergences measured in R17 live here rather than in the
