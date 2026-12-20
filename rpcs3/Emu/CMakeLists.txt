@@ -539,6 +539,12 @@ target_sources(rpcs3_emu PRIVATE
     NP/generated/np2_structs.pb.cc
 )
 
+if(ANDROID)
+    target_sources(rpcs3_emu PRIVATE NP/clans_http.cpp)
+else()
+    target_sources(rpcs3_emu PRIVATE NP/clans_curl_client.cpp)
+endif()
+
 # Memory
 target_sources(rpcs3_emu PRIVATE
     Memory/vm.cpp
@@ -825,7 +831,7 @@ target_link_libraries(rpcs3_emu
         3rdparty::zlib
         3rdparty::zstd
         3rdparty::chdr
-        3rdparty::libcurl
+        $<$<NOT:$<BOOL:${ANDROID}>>:3rdparty::libcurl>
 )
 # Frame generation translates the user's Lossless.dll shaders with it (LsfgTranslate.cpp). Set on
 # that one file, not the target: a target-wide definition changes every unit's compile command,
