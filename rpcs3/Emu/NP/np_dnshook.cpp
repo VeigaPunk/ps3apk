@@ -5,7 +5,7 @@
 #include "Utilities/StrUtil.h"
 #include "util/logs.hpp"
 
-#include <regex>
+#include <cstring>
 
 #ifdef _WIN32
 #include <WS2tcpip.h>
@@ -39,14 +39,17 @@ namespace np
 				continue;
 			}
 
-			in_addr conv;
+			in_addr conv{};
 			if (!inet_pton(AF_INET, host_and_ip[1].c_str(), &conv))
 			{
 				dnshook_log.error("IP(%s) provided for %s in the switch list is invalid!", host_and_ip[1], host_and_ip[0]);
 			}
 			else
 			{
-				m_redirs.push_back({std::move(host_and_ip[0]), conv.s_addr});
+				dnshook_protocol::swap_entry entry;
+				entry.pattern = std::move(host_and_ip[0]);
+				std::memcpy(entry.ipv4.data(), &conv.s_addr, entry.ipv4.size());
+				m_redirs.push_back(std::move(entry));
 			}
 		}
 	}
@@ -84,102 +87,30 @@ namespace np
 		return ret_vec;
 	}
 
-	std::optional<u32> dnshook::get_redir(const std::string& hostname)
-	{
-		for (const auto& [pattern, ip] : m_redirs)
-		{
-			const std::regex regex_pattern(fmt::replace_all(pattern, {{".", "\\."}, {"*", ".*"}}), std::regex_constants::icase);
-
-			if (std::regex_match(hostname, regex_pattern))
-			{
-				dnshook_log.trace("Matched '%s' to pattern '%s'", hostname, pattern);
-				return ip;
-			}
-		}
-
-		return std::nullopt;
-	}
-
 	s32 dnshook::analyze_dns_packet(s32 s, const u8* buf, u32 len)
 	{
 		std::lock_guard lock(mutex);
 
+		if (!buf || len < dnshook_protocol::dns_header_size)
+			return -1;
+
 		dnshook_log.trace("DNS REQUEST:\n%s", fmt::buf_to_hexstring(buf, len));
 
-		struct dns_header
-		{
-			u16 id; // identification number
-
-			u8 rd : 1;     // recursion desired
-			u8 tc : 1;     // truncated message
-			u8 aa : 1;     // authoritive answer
-			u8 opcode : 4; // purpose of message
-			u8 qr : 1;     // query/response flag
-
-			u8 rcode : 4; // response code
-			u8 cd : 1;    // checking disabled
-			u8 ad : 1;    // authenticated data
-			u8 z : 1;     // its z! reserved
-			u8 ra : 1;    // recursion available
-
-			be_t<u16> q_count;    // number of question entries
-			be_t<u16> ans_count;  // number of answer entries
-			be_t<u16> auth_count; // number of authority entries
-			be_t<u16> add_count;  // number of resource entries
-		};
-
-		if (len < sizeof(dns_header))
+		const auto query = dnshook_protocol::parse_dns_a_query(buf, len);
+		if (!query)
 			return -1;
 
-		const dns_header* dhead = reinterpret_cast<const dns_header*>(buf);
-		// We are only looking for queries not truncated(todo?), only handle one dns query at a time(todo?)
-		if (dhead->qr != 0 || dhead->tc != 0 || dhead->q_count != 1 || dhead->ans_count != 0 || dhead->auth_count != 0 || dhead->add_count != 0)
+		dnshook_log.warning("DNS query for %s", query->hostname);
+
+		const auto match = dnshook_protocol::find_swap_ip(query->hostname, m_redirs);
+		if (!match)
 			return -1;
 
-		// Get the actual address
-		u8 count = 0;
-		std::string host{};
-		for (u32 i = sizeof(dns_header); (i < len) && buf[i] != 0; i++)
-		{
-			if (count == 0)
-			{
-				count = buf[i];
-				if (i != sizeof(dns_header))
-				{
-					host += '.';
-				}
-			}
-			else
-			{
-				host += static_cast<char>(buf[i]);
-				count--;
-			}
-		}
+		std::vector<u8> fake = dnshook_protocol::build_dns_a_response(*query, match->ipv4);
+		dnshook_log.trace("Matched '%s' to pattern '%s'", query->hostname, match->pattern);
+		dnshook_log.warning("Solving %s to %d.%d.%d.%d", query->hostname, match->ipv4[0], match->ipv4[1], match->ipv4[2], match->ipv4[3]);
 
-		dnshook_log.warning("DNS query for %s", host);
-
-		if (auto ip = get_redir(host))
-		{
-			// design fake packet
-			std::vector<u8> fake(len);
-			memcpy(fake.data(), buf, len);
-			dns_header* fake_header = reinterpret_cast<dns_header*>(fake.data());
-			fake_header->qr         = 1;
-			fake_header->ra         = 1;
-			fake_header->ans_count  = 1;
-			fake.insert(fake.end(), {0xC0, 0x0C});             // Ref to name in header
-			fake.insert(fake.end(), {0x00, 0x01});             // IPv4
-			fake.insert(fake.end(), {0x00, 0x01});             // Class?
-			fake.insert(fake.end(), {0x00, 0x00, 0x00, 0x3B}); // TTL
-			fake.insert(fake.end(), {0x00, 0x04});             // Size of data
-			u8* ptr_ip = reinterpret_cast<u8*>(&(*ip));
-			fake.insert(fake.end(), ptr_ip, ptr_ip + 4); // IP
-
-			dnshook_log.warning("Solving %s to %d.%d.%d.%d", host, ptr_ip[0], ptr_ip[1], ptr_ip[2], ptr_ip[3]);
-
-			m_dns_spylist[s].push(std::move(fake));
-			return len;
-		}
-		return -1;
+		m_dns_spylist[s].push(std::move(fake));
+		return static_cast<s32>(len);
 	}
 } // namespace np
