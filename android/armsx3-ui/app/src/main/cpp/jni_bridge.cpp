@@ -168,10 +168,19 @@ Java_com_armsx3_NativeBridge_openCore(JNIEnv *env, jclass, jstring path) {
     return JNI_FALSE;
   }
 
+  // With extractNativeLibs=false the linker maps the uncompressed core
+  // directly from the APK; nativeLibraryDir/libarmsx3-core.so is not an
+  // extracted file. Try the supplied path for extracted installs, then load
+  // by soname through the app's linker namespace for APK-direct installs.
   void *handle = dlopen(path_str.c_str(), RTLD_LOCAL | RTLD_NOW);
+  std::string attempted = path_str;
+  if (handle == nullptr) {
+    attempted = "libarmsx3-core.so";
+    handle = dlopen(attempted.c_str(), RTLD_LOCAL | RTLD_NOW);
+  }
   if (handle == nullptr) {
     const char *detail = dlerror();
-    g_error = "dlopen(" + path_str + ") failed: " +
+    g_error = "dlopen(" + attempted + ") failed: " +
               (detail != nullptr ? detail : "unknown error");
     return JNI_FALSE;
   }

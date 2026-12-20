@@ -1,11 +1,11 @@
 {
   "schema": "armsx3-deps-audit/1",
   "meta": {
-    "root": "/home/vgpnk/Projects/ps3apk/.tower/worktrees/core",
-    "generated_at": "2026-12-20T04:57:12Z",
-    "git_head": "f5f2ebe4b903d1a5558a1a957b80d626a5fb3670",
-    "git_branch": "tower/ps3apk/core",
-    "git_dirty": false,
+    "root": "/home/vgpnk/Projects/ps3apk",
+    "generated_at": "2026-12-20T05:17:23Z",
+    "git_head": "432bd66353502d112b97e76b544562475805ccd1",
+    "git_branch": "tower/ps3apk/integration",
+    "git_dirty": true,
     "option_files": [
       "CMakeLists.txt",
       "android/CMakeLists.txt",
@@ -13,6 +13,7 @@
       "rpcs3/CMakeLists.txt",
       "rpcs3/Emu/CMakeLists.txt",
       "3rdparty/7zip/CMakeLists.txt",
+      "3rdparty/FAudio/CMakeLists.txt",
       "3rdparty/MoltenVK/CMakeLists.txt",
       "3rdparty/OpenAL/CMakeLists.txt",
       "3rdparty/SoundTouch/CMakeLists.txt",
@@ -22,6 +23,7 @@
       "3rdparty/discord-rpc/CMakeLists.txt",
       "3rdparty/dxbc/CMakeLists.txt",
       "3rdparty/feralinteractive/CMakeLists.txt",
+      "3rdparty/ffmpeg/CMakeLists.txt",
       "3rdparty/fusion/CMakeLists.txt",
       "3rdparty/glslang/CMakeLists.txt",
       "3rdparty/hidapi/CMakeLists.txt",
@@ -45,33 +47,28 @@
     ],
     "input_sha256": {
       "CMakeLists.txt": "60a03a213597e42edcb63d526d007932ef95931457877745903dfbcd78c217ad",
-      "android/configure.sh": "d53a2d3d8bb78fb43a04441370566819185381b2021d4550d3c841eaa98a9f4a",
+      "android/configure.sh": "99de787a8af75d5259f40131737b71e3f0e3624beae1667fd9bb4467d8460f67",
       "android/CMakeLists.txt": "22b53525e6c1ad8e1caccfffa9b15c24dcf04110d58946715bc88613608c4319",
       "android/ffmpeg.cmake": "4de628743c7c5d80ba1ad031fa926c930b31a5b3d3843405372b4f780e49d5e4",
       "android/build-ffmpeg.sh": "e5314a2fe82a0f5d1e271f97b36aae3274004c54faab8743af09359e2da095db",
-      "android/build-variants.sh": "a4f57d523385edd3425a9ccd75b9afd4b899342849c021e22d09fc86cf3f9ef7",
       "3rdparty/CMakeLists.txt": "749906f420223e18e7ab025fce1cfaac44d7d93823a73b80dddfdf946a96d2cb",
       "rpcs3/Emu/CMakeLists.txt": "0bac53cbe1a7c7bb555b932f66a15a010fbb9752a3d587634837753775716041",
       "rpcs3/CMakeLists.txt": "40e3d31e9ff843584b61fc161768bdeb6fd2c983a3733617818c7cd3172c6da4",
-      "README.md": "b1d580113be92cabdd5bab0130e43d5bb58a49773b6284e12c2ca41641138c73",
+      "README.md": "0663734538d67bf6c6454f3f13555c494fc11671eafd85b45ffd068e123fce1a",
       ".gitmodules": "a278ca5e6732f54053e4fd92730367997172d2fcdffb9500d0431ae7619e8807",
-      "android/armsx3-ui/app/src/main/assets/licenses/open_source_licenses.json": "0eb3ed4ae22d5d556510840a816bf65f6a77a7a76cf61672b549e6caed40c516",
-      "android/armsx3-ui/app/build.gradle.kts": "cab519aadbedeadb086268b3c7a6f69042c71f20a4477865e6ecc635f3467586",
+      "android/armsx3-ui/app/build.gradle.kts": "513ce1dfb6fbfdffe80e5d3d6d4dc668194d437c3b6e97c7131f5cc96398c557",
       "android/tools/gen_open_source_licenses.py": "670b32147f3d68c1864da324d98890f909e2e0f4560bfb361887662019816f4b"
     }
   },
   "summary": {
     "invariants_total": 13,
-    "invariants_failed_errors": [
-      "INV-REMOTE-PLAY-OFF"
-    ],
+    "invariants_failed_errors": [],
     "invariant_warnings": [],
     "matrix_state_counts": {
       "ON": 24,
-      "OFF": 5,
+      "OFF": 6,
       "STUB": 3,
-      "ON_SYSTEM": 1,
-      "OFF_INCONSISTENT": 1
+      "ON_SYSTEM": 1
     },
     "license_status_counts": {
       "SYSTEM_PLATFORM": 1,
@@ -83,8 +80,8 @@
       "JSON_ONLY_CLAIM": 3,
       "OBSERVED_HEADER": 1
     },
-    "unknowns_count": 17,
-    "blocked_count": 4,
+    "unknowns_count": 11,
+    "blocked_count": 0,
     "risk_count": 11
   },
   "effective_options": {
@@ -321,7 +318,7 @@
       "normalized": null,
       "file": "android/configure.sh",
       "line": 31,
-      "text": ": \"${ANDROID_API:=33}\"          # standard build platform; legacy/API29 via ANDROID_API=29 or build-variants.sh",
+      "text": ": \"${ANDROID_API:=33}\"          # standalone app minSdk and core platform are both API 33",
       "configured": true,
       "note": "android/configure.sh pinned variable"
     },
@@ -331,7 +328,7 @@
       "normalized": null,
       "file": "android/configure.sh",
       "line": 31,
-      "text": ": \"${ANDROID_API:=33}\"          # standard build platform; legacy/API29 via ANDROID_API=29 or build-variants.sh",
+      "text": ": \"${ANDROID_API:=33}\"          # standalone app minSdk and core platform are both API 33",
       "configured": true,
       "note": "derived from ANDROID_API"
     },
@@ -405,13 +402,43 @@
       "configured": false,
       "note": null
     },
+    "BUILD_SDL3": {
+      "name": "BUILD_SDL3",
+      "value": "ON",
+      "normalized": "ON",
+      "file": "3rdparty/FAudio/CMakeLists.txt",
+      "line": 15,
+      "text": "option(BUILD_SDL3 \"Build against SDL 3.0\" ON)",
+      "configured": false,
+      "note": null
+    },
     "BUILD_SHARED_LIBS": {
       "name": "BUILD_SHARED_LIBS",
       "value": "ON",
       "normalized": "ON",
-      "file": "3rdparty/libchdr/CMakeLists.txt",
-      "line": 6,
-      "text": "option(BUILD_SHARED_LIBS \"Build libchdr also as a shared library\" ON)",
+      "file": "3rdparty/FAudio/CMakeLists.txt",
+      "line": 24,
+      "text": "option(BUILD_SHARED_LIBS \"Build shared library\" ON)",
+      "configured": false,
+      "note": null
+    },
+    "BUILD_TESTS": {
+      "name": "BUILD_TESTS",
+      "value": "OFF",
+      "normalized": "OFF",
+      "file": "3rdparty/FAudio/CMakeLists.txt",
+      "line": 14,
+      "text": "option(BUILD_TESTS \"Build tests/ folder for unit tests to be executed on the host against FAudio\" OFF)",
+      "configured": false,
+      "note": null
+    },
+    "BUILD_UTILS": {
+      "name": "BUILD_UTILS",
+      "value": "OFF",
+      "normalized": "OFF",
+      "file": "3rdparty/FAudio/CMakeLists.txt",
+      "line": 13,
+      "text": "option(BUILD_UTILS \"Build utils/ folder\" OFF)",
       "configured": false,
       "note": null
     },
@@ -535,6 +562,36 @@
       "configured": true,
       "note": "android/configure.sh pinned variable"
     },
+    "DUMP_VOICES": {
+      "name": "DUMP_VOICES",
+      "value": "OFF",
+      "normalized": "OFF",
+      "file": "3rdparty/FAudio/CMakeLists.txt",
+      "line": 23,
+      "text": "option(DUMP_VOICES \"Dump voices to RIFF WAVE files\" OFF)",
+      "configured": false,
+      "note": null
+    },
+    "FAUDIO_INSTALL": {
+      "name": "FAUDIO_INSTALL",
+      "value": "${FAUDIO_MAINPROJECT}",
+      "normalized": null,
+      "file": "3rdparty/FAudio/CMakeLists.txt",
+      "line": 28,
+      "text": "option(FAUDIO_INSTALL \"Enable installation of FAudio\" ${FAUDIO_MAINPROJECT})",
+      "configured": false,
+      "note": null
+    },
+    "FORCE_ENABLE_DEBUGCONFIGURATION": {
+      "name": "FORCE_ENABLE_DEBUGCONFIGURATION",
+      "value": "OFF",
+      "normalized": "OFF",
+      "file": "3rdparty/FAudio/CMakeLists.txt",
+      "line": 22,
+      "text": "option(FORCE_ENABLE_DEBUGCONFIGURATION \"Enable DebugConfiguration in all build types\" OFF)",
+      "configured": false,
+      "note": null
+    },
     "HAS_MEMORY_BREAKPOINTS": {
       "name": "HAS_MEMORY_BREAKPOINTS",
       "value": "OFF",
@@ -542,6 +599,16 @@
       "file": "CMakeLists.txt",
       "line": 85,
       "text": "option(HAS_MEMORY_BREAKPOINTS \"Add support for memory breakpoints to the interpreter\" OFF)",
+      "configured": false,
+      "note": null
+    },
+    "INSTALL_MINGW_DEPENDENCIES": {
+      "name": "INSTALL_MINGW_DEPENDENCIES",
+      "value": "OFF",
+      "normalized": "OFF",
+      "file": "3rdparty/FAudio/CMakeLists.txt",
+      "line": 26,
+      "text": "option(INSTALL_MINGW_DEPENDENCIES \"Add dependent libraries to MinGW install target\" OFF)",
       "configured": false,
       "note": null
     },
@@ -645,6 +712,16 @@
       "configured": false,
       "note": null
     },
+    "LOG_ASSERTIONS": {
+      "name": "LOG_ASSERTIONS",
+      "value": "OFF",
+      "normalized": "OFF",
+      "file": "3rdparty/FAudio/CMakeLists.txt",
+      "line": 21,
+      "text": "option(LOG_ASSERTIONS \"Bind FAudio_assert to log, instead of platform's assert\" OFF)",
+      "configured": false,
+      "note": null
+    },
     "NDK_VERSION": {
       "name": "NDK_VERSION",
       "value": "29.0.14206865",
@@ -662,6 +739,16 @@
       "file": "3rdparty/miniupnp/CMakeLists.txt",
       "line": 14,
       "text": "option (NO_GETADDRINFO \"Define NO_GETADDRINFO\" FALSE)",
+      "configured": false,
+      "note": null
+    },
+    "PLATFORM_WIN32": {
+      "name": "PLATFORM_WIN32",
+      "value": "OFF",
+      "normalized": "OFF",
+      "file": "3rdparty/FAudio/CMakeLists.txt",
+      "line": 17,
+      "text": "option(PLATFORM_WIN32 \"Enable native Win32 platform instead of SDL\" OFF)",
       "configured": false,
       "note": null
     },
@@ -1225,6 +1312,26 @@
       "configured": false,
       "note": null
     },
+    "WMA_DECODING": {
+      "name": "WMA_DECODING",
+      "value": "${PLATFORM_WIN32}",
+      "normalized": null,
+      "file": "3rdparty/FAudio/CMakeLists.txt",
+      "line": 18,
+      "text": "option(WMA_DECODING \"Enable WMA decoding support\" ${PLATFORM_WIN32})",
+      "configured": false,
+      "note": null
+    },
+    "XNASONG": {
+      "name": "XNASONG",
+      "value": "ON",
+      "normalized": "ON",
+      "file": "3rdparty/FAudio/CMakeLists.txt",
+      "line": 20,
+      "text": "option(XNASONG \"Build with XNA_Song.c\" ON)",
+      "configured": false,
+      "note": null
+    },
     "ZLIB_BUILD_SHARED": {
       "name": "ZLIB_BUILD_SHARED",
       "value": "OFF",
@@ -1751,7 +1858,7 @@
       "state": "OFF",
       "effective": false,
       "required_submodule": "3rdparty/FAudio",
-      "submodule_state": "uninitialized",
+      "submodule_state": "initialized",
       "evidence": [
         {
           "file": "android/configure.sh",
@@ -1782,7 +1889,7 @@
       "state": "OFF",
       "effective": false,
       "required_submodule": "3rdparty/libsdl-org/SDL",
-      "submodule_state": "uninitialized",
+      "submodule_state": "initialized",
       "evidence": [
         {
           "file": "android/configure.sh",
@@ -2178,7 +2285,7 @@
       "state": "ON_SYSTEM",
       "effective": true,
       "required_submodule": "3rdparty/zlib/zlib",
-      "submodule_state": "uninitialized",
+      "submodule_state": "initialized",
       "evidence": [
         {
           "file": "android/configure.sh",
@@ -2487,7 +2594,7 @@
       "state": "OFF",
       "effective": false,
       "required_submodule": "3rdparty/opencv/opencv",
-      "submodule_state": "uninitialized",
+      "submodule_state": "initialized",
       "evidence": [
         {
           "file": "android/configure.sh",
@@ -2518,7 +2625,7 @@
       "state": "OFF",
       "effective": false,
       "required_submodule": "3rdparty/discord-rpc/discord-rpc",
-      "submodule_state": "uninitialized",
+      "submodule_state": "initialized",
       "evidence": [
         {
           "file": "android/configure.sh",
@@ -2554,7 +2661,7 @@
       "state": "STUB",
       "effective": false,
       "required_submodule": "3rdparty/feralinteractive/feralinteractive",
-      "submodule_state": "uninitialized",
+      "submodule_state": "initialized",
       "evidence": [
         {
           "file": "3rdparty/CMakeLists.txt",
@@ -2638,7 +2745,7 @@
     {
       "key": "remote-play",
       "name": "remote-play",
-      "state": "OFF_INCONSISTENT",
+      "state": "OFF",
       "effective": false,
       "required_submodule": null,
       "submodule_state": null,
@@ -2675,11 +2782,11 @@
         },
         {
           "file": "android/src/armsx3-core.cpp",
-          "line": 2625,
+          "line": 2626,
           "text": "void remote_play_on_run();"
         }
       ],
-      "notes": "ARMSX3_ENABLE_REMOTE_PLAY=OFF switch incomplete: remote_play.cpp and remote_play_upnp.cpp are excluded from the OFF path and VK files are guarded, but 2 unguarded reference(s) remain in android/src/armsx3-core.cpp (remote_play_on_run() is not compiled when remote_play.cpp is excluded) -> undefined symbol / link or dlopen failure; cross-scope guard required."
+      "notes": "ARMSX3_ENABLE_REMOTE_PLAY=OFF consistent: remote_play.cpp and remote_play_upnp.cpp are only added in the ON branch; ARMSX3_NO_REMOTE_PLAY is defined for rpcs3_emu and armsx3-core; all core references are guarded; app-side UPnP entry points are dlsym()'d and absent (nullptr) when excluded; miniupnpc remains linked for RPCN/NP UPnP."
     }
   ],
   "invariants": [
@@ -3175,52 +3282,27 @@
         {
           "file": "android/configure.sh",
           "line": 31,
-          "text": ": \"${ANDROID_API:=33}\"          # standard build platform; legacy/API29 via ANDROID_API=29 or build-variants.sh"
+          "text": ": \"${ANDROID_API:=33}\"          # standalone app minSdk and core platform are both API 33"
         },
         {
           "file": "README.md",
-          "line": 12,
-          "text": "- **NDK 29.0.14206865** (clang 21). Do not lower this to NDK 27 or 28: their"
+          "line": 39,
+          "text": "- **NDK 29.0.14206865** (clang 21). Do not lower to NDK 27 or 28: their clang"
         },
         {
           "file": "README.md",
-          "line": 16,
-          "text": "- **CMake 3.30.5** from the Android SDK (`$ANDROID_HOME/cmake/3.30.5`), plus"
+          "line": 41,
+          "text": "- **CMake 3.30.5** from the Android SDK and Ninja."
         },
         {
           "file": "README.md",
-          "line": 24,
-          "text": "`android/configure.sh` defaults to `ANDROID_API=33` (`android-33`) and"
+          "line": 44,
+          "text": "- The core uses **ANDROID_API=33** (`android-33`), matching the app's"
         },
         {
           "file": "android/armsx3-ui/app/build.gradle.kts",
-          "line": 35,
-          "text": "minSdk = (project.findProperty(\"armsx3.minSdk\") as String?)?.toInt() ?: 33"
-        },
-        {
-          "file": "android/build-variants.sh",
-          "line": 106,
-          "text": "VARIANT_legacy=\"29.0.14206865:29:armv8.1-a:legacy-armv8.1-sdk29\""
-        },
-        {
-          "file": "android/build-variants.sh",
-          "line": 107,
-          "text": "VARIANT_a11=\"29.0.14206865:29:armv8.2-a+dotprod+fp16:a11-armv8.2-sdk29\""
-        },
-        {
-          "file": "android/build-variants.sh",
-          "line": 108,
-          "text": "VARIANT_a13=\"29.0.14206865:33:armv8.2-a+dotprod+fp16:a13-armv8.2-sdk33\""
-        },
-        {
-          "file": "android/build-variants.sh",
-          "line": 109,
-          "text": "VARIANT_a15=\"29.0.14206865:35:armv8.2-a+dotprod+fp16:a15-armv8.2-sdk35\""
-        },
-        {
-          "file": "android/build-variants.sh",
-          "line": 87,
-          "text": ": \"${CMAKE_VERSION:=3.30.5}\""
+          "line": 19,
+          "text": "minSdk = 33"
         }
       ]
     },
@@ -3241,12 +3323,12 @@
       "evidence": [
         {
           "file": "README.md",
-          "line": 51,
-          "text": "`76bb24329e8bf5f39704eb10d21b9a80befa7c81` (20250512.1); pass"
+          "line": 58,
+          "text": "protobuf at commit `76bb24329e8bf5f39704eb10d21b9a80befa7c81`. Pass"
         },
         {
           "file": "README.md",
-          "line": 52,
+          "line": 59,
           "text": "`-DFETCHCONTENT_SOURCE_DIR_ABSL=<checkout>` for an offline configure."
         },
         {
@@ -3323,20 +3405,10 @@
     {
       "id": "INV-REMOTE-PLAY-OFF",
       "title": "ARMSX3_ENABLE_REMOTE_PLAY=OFF path has no unguarded remote_play references",
-      "ok": false,
+      "ok": true,
       "severity": "error",
-      "detail": "ARMSX3_ENABLE_REMOTE_PLAY=OFF switch incomplete: remote_play.cpp and remote_play_upnp.cpp are excluded from the OFF path and VK files are guarded, but 2 unguarded reference(s) remain in android/src/armsx3-core.cpp (remote_play_on_run() is not compiled when remote_play.cpp is excluded) -> undefined symbol / link or dlopen failure; cross-scope guard required.",
+      "detail": "ARMSX3_ENABLE_REMOTE_PLAY=OFF consistent: remote_play.cpp and remote_play_upnp.cpp are only added in the ON branch; ARMSX3_NO_REMOTE_PLAY is defined for rpcs3_emu and armsx3-core; all core references are guarded; app-side UPnP entry points are dlsym()'d and absent (nullptr) when excluded; miniupnpc remains linked for RPCN/NP UPnP.",
       "evidence": [
-        {
-          "file": "android/src/armsx3-core.cpp",
-          "line": 2625,
-          "text": "void remote_play_on_run();"
-        },
-        {
-          "file": "android/src/armsx3-core.cpp",
-          "line": 2642,
-          "text": ".on_run = [](auto...) { remote_play_on_run(); },"
-        },
         {
           "file": "android/CMakeLists.txt",
           "line": 291,
@@ -3492,8 +3564,8 @@
     "reference_scans": [
       {
         "file": "android/src/armsx3-core.cpp",
-        "unguarded_count": 2,
-        "guarded_count": 0
+        "unguarded_count": 0,
+        "guarded_count": 2
       },
       {
         "file": "rpcs3/Emu/RSX/VK/VKPresent.cpp",
@@ -3511,100 +3583,13 @@
         "guarded_count": 1
       }
     ],
-    "unguarded_references": [
-      {
-        "file": "android/src/armsx3-core.cpp",
-        "line": 2625,
-        "text": "void remote_play_on_run();",
-        "guarded_by": null
-      },
-      {
-        "file": "android/src/armsx3-core.cpp",
-        "line": 2642,
-        "text": ".on_run = [](auto...) { remote_play_on_run(); },",
-        "guarded_by": null
-      }
-    ],
-    "guarded_reference_count": 92,
-    "dlsym_references": [
-      {
-        "file": "android/armsx3-ui/app/src/main/cpp/native-lib.cpp",
-        "line": 241,
-        "text": "result.remotePlayStart = reinterpret_cast<decltype(remotePlayStart)>(dlsym(handle, \"_armsx3_remotePlayStart\"));"
-      },
-      {
-        "file": "android/armsx3-ui/app/src/main/cpp/native-lib.cpp",
-        "line": 242,
-        "text": "result.remotePlayStop = reinterpret_cast<decltype(remotePlayStop)>(dlsym(handle, \"_armsx3_remotePlayStop\"));"
-      },
-      {
-        "file": "android/armsx3-ui/app/src/main/cpp/native-lib.cpp",
-        "line": 243,
-        "text": "result.remotePlayPollVideo = reinterpret_cast<decltype(remotePlayPollVideo)>(dlsym(handle, \"_armsx3_remotePlayPollVideo\"));"
-      },
-      {
-        "file": "android/armsx3-ui/app/src/main/cpp/native-lib.cpp",
-        "line": 244,
-        "text": "result.remotePlayPollAudio = reinterpret_cast<decltype(remotePlayPollAudio)>(dlsym(handle, \"_armsx3_remotePlayPollAudio\"));"
-      },
-      {
-        "file": "android/armsx3-ui/app/src/main/cpp/native-lib.cpp",
-        "line": 245,
-        "text": "result.remotePlayCounters = reinterpret_cast<decltype(remotePlayCounters)>(dlsym(handle, \"_armsx3_remotePlayCounters\"));"
-      },
-      {
-        "file": "android/armsx3-ui/app/src/main/cpp/native-lib.cpp",
-        "line": 246,
-        "text": "result.remotePlayReleaseFrame = reinterpret_cast<decltype(remotePlayReleaseFrame)>(dlsym(handle, \"_armsx3_remotePlayReleaseFrame\"));"
-      },
-      {
-        "file": "android/armsx3-ui/app/src/main/cpp/native-lib.cpp",
-        "line": 247,
-        "text": "result.remotePlayHardwareBuffer = reinterpret_cast<decltype(remotePlayHardwareBuffer)>(dlsym(handle, \"_armsx3_remotePlayHardwareBuffer\"));"
-      },
-      {
-        "file": "android/armsx3-ui/app/src/main/cpp/native-lib.cpp",
-        "line": 248,
-        "text": "result.remotePlaySetHardware = reinterpret_cast<decltype(remotePlaySetHardware)>(dlsym(handle, \"_armsx3_remotePlaySetHardware\"));"
-      },
-      {
-        "file": "android/armsx3-ui/app/src/main/cpp/native-lib.cpp",
-        "line": 249,
-        "text": "result.remotePlayCanCapture = reinterpret_cast<decltype(remotePlayCanCapture)>(dlsym(handle, \"_armsx3_remotePlayCanCapture\"));"
-      },
-      {
-        "file": "android/armsx3-ui/app/src/main/cpp/native-lib.cpp",
-        "line": 250,
-        "text": "result.remotePlayUpnpPrepare = reinterpret_cast<decltype(remotePlayUpnpPrepare)>(dlsym(handle, \"_armsx3_remotePlayUpnpPrepare\"));"
-      },
-      {
-        "file": "android/armsx3-ui/app/src/main/cpp/native-lib.cpp",
-        "line": 251,
-        "text": "result.remotePlayUpnpMap = reinterpret_cast<decltype(remotePlayUpnpMap)>(dlsym(handle, \"_armsx3_remotePlayUpnpMap\"));"
-      },
-      {
-        "file": "android/armsx3-ui/app/src/main/cpp/native-lib.cpp",
-        "line": 252,
-        "text": "result.remotePlayUpnpUnmap = reinterpret_cast<decltype(remotePlayUpnpUnmap)>(dlsym(handle, \"_armsx3_remotePlayUpnpUnmap\"));"
-      }
-    ],
-    "native_lib_present": true,
-    "consistent": false,
-    "cross_scope_blockers": [
-      {
-        "file": "android/src/armsx3-core.cpp",
-        "line": 2625,
-        "text": "void remote_play_on_run();",
-        "why": "compiled in the ARMSX3_ENABLE_REMOTE_PLAY=OFF path while src/remote_play.cpp is not compiled; needs an ARMSX3_NO_REMOTE_PLAY guard in this file (outside tools/deps/audit/**)"
-      },
-      {
-        "file": "android/src/armsx3-core.cpp",
-        "line": 2642,
-        "text": ".on_run = [](auto...) { remote_play_on_run(); },",
-        "why": "compiled in the ARMSX3_ENABLE_REMOTE_PLAY=OFF path while src/remote_play.cpp is not compiled; needs an ARMSX3_NO_REMOTE_PLAY guard in this file (outside tools/deps/audit/**)"
-      }
-    ],
-    "verdict": "ARMSX3_ENABLE_REMOTE_PLAY=OFF switch incomplete: remote_play.cpp and remote_play_upnp.cpp are excluded from the OFF path and VK files are guarded, but 2 unguarded reference(s) remain in android/src/armsx3-core.cpp (remote_play_on_run() is not compiled when remote_play.cpp is excluded) -> undefined symbol / link or dlopen failure; cross-scope guard required.",
+    "unguarded_references": [],
+    "guarded_reference_count": 94,
+    "dlsym_references": [],
+    "native_lib_present": false,
+    "consistent": true,
+    "cross_scope_blockers": [],
+    "verdict": "ARMSX3_ENABLE_REMOTE_PLAY=OFF consistent: remote_play.cpp and remote_play_upnp.cpp are only added in the ON branch; ARMSX3_NO_REMOTE_PLAY is defined for rpcs3_emu and armsx3-core; all core references are guarded; app-side UPnP entry points are dlsym()'d and absent (nullptr) when excluded; miniupnpc remains linked for RPCN/NP UPnP.",
     "evidence": [
       {
         "file": "android/CMakeLists.txt",
@@ -3640,16 +3625,6 @@
         "file": "android/CMakeLists.txt",
         "line": 288,
         "text": "src/remote_play_upnp.cpp"
-      },
-      {
-        "file": "android/src/armsx3-core.cpp",
-        "line": 2625,
-        "text": "void remote_play_on_run();"
-      },
-      {
-        "file": "android/src/armsx3-core.cpp",
-        "line": 2642,
-        "text": ".on_run = [](auto...) { remote_play_on_run(); },"
       }
     ]
   },
@@ -3680,12 +3655,7 @@
       "required_notice": true,
       "submodule": "3rdparty/glslang/glslang",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "glslang",
-          "license": "BSD-3-Clause and others"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/glslang/glslang/LICENSE.txt",
@@ -3703,12 +3673,7 @@
       "required_notice": true,
       "submodule": "3rdparty/spirv-cross/SPIRV-Cross",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "SPIRV-Cross",
-          "license": "Apache-2.0"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/spirv-cross/SPIRV-Cross/LICENSE",
@@ -3731,12 +3696,7 @@
       "required_notice": true,
       "submodule": "3rdparty/llvm/llvm",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "LLVM (with libc++)",
-          "license": "Apache-2.0 WITH LLVM-exception"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/llvm/llvm/LICENSE.TXT",
@@ -3759,12 +3719,7 @@
       "required_notice": true,
       "submodule": "3rdparty/asmjit/asmjit",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "AsmJit",
-          "license": "Zlib"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/asmjit/asmjit/LICENSE.md",
@@ -3782,16 +3737,7 @@
       "required_notice": true,
       "submodule": "3rdparty/cubeb/cubeb",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "cubeb",
-          "license": "ISC"
-        },
-        {
-          "name": "Speex resampler",
-          "license": "BSD-3-Clause"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/cubeb/cubeb/LICENSE",
@@ -3809,12 +3755,7 @@
       "required_notice": true,
       "submodule": "3rdparty/oboe/oboe",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "Oboe",
-          "license": "Apache-2.0"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/oboe/oboe/LICENSE",
@@ -3837,12 +3778,7 @@
       "required_notice": true,
       "submodule": "3rdparty/SoundTouch/soundtouch",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "SoundTouch",
-          "license": "LGPL-2.1"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/SoundTouch/soundtouch/COPYING.TXT",
@@ -3864,10 +3800,10 @@
       "status": "UNKNOWN_SUBMODULE_UNINITIALIZED",
       "required_notice": false,
       "submodule": "3rdparty/FAudio",
-      "submodule_state": "uninitialized",
+      "submodule_state": "initialized",
       "json_claims": [],
       "sources": [],
-      "notes": "USE_FAUDIO=OFF; not built on Android. licence file/source absent (submodule 3rdparty/FAudio state=uninitialized); UNKNOWN, not inferred from package metadata"
+      "notes": "USE_FAUDIO=OFF; not built on Android. licence file/source absent (submodule 3rdparty/FAudio state=initialized); UNKNOWN, not inferred from package metadata"
     },
     {
       "key": "sdl3",
@@ -3876,10 +3812,10 @@
       "status": "UNKNOWN_SUBMODULE_UNINITIALIZED",
       "required_notice": false,
       "submodule": "3rdparty/libsdl-org/SDL",
-      "submodule_state": "uninitialized",
+      "submodule_state": "initialized",
       "json_claims": [],
       "sources": [],
-      "notes": "USE_SDL=OFF; SDL3_TARGET is 3rdparty_dummy_lib; not built on Android. licence file/source absent (submodule 3rdparty/libsdl-org/SDL state=uninitialized); UNKNOWN, not inferred from package metadata"
+      "notes": "USE_SDL=OFF; SDL3_TARGET is 3rdparty_dummy_lib; not built on Android. licence file/source absent (submodule 3rdparty/libsdl-org/SDL state=initialized); UNKNOWN, not inferred from package metadata"
     },
     {
       "key": "openal",
@@ -3907,12 +3843,7 @@
       "required_notice": true,
       "submodule": "3rdparty/hidapi/hidapi",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "HIDAPI",
-          "license": "BSD-3-Clause"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/hidapi/hidapi/LICENSE.txt",
@@ -3935,12 +3866,7 @@
       "required_notice": true,
       "submodule": "3rdparty/libusb/libusb",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "libusb",
-          "license": "LGPL-2.1-or-later"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/libusb/libusb/COPYING",
@@ -3963,12 +3889,7 @@
       "required_notice": true,
       "submodule": "3rdparty/fusion/fusion",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "Fusion",
-          "license": "MIT"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/fusion/fusion/LICENSE.md",
@@ -3986,12 +3907,7 @@
       "required_notice": true,
       "submodule": "3rdparty/miniupnp/miniupnp",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "miniupnpc",
-          "license": "BSD-3-Clause"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/miniupnp/miniupnp/miniupnpc/LICENSE",
@@ -4009,12 +3925,7 @@
       "required_notice": true,
       "submodule": "3rdparty/wolfssl/wolfssl",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "wolfSSL",
-          "license": "GPL-3.0-or-later"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/wolfssl/wolfssl/COPYING",
@@ -4060,12 +3971,7 @@
       "required_notice": true,
       "submodule": "3rdparty/curl/curl",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "curl",
-          "license": "curl"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/curl/curl/COPYING",
@@ -4083,20 +3989,7 @@
       "required_notice": true,
       "submodule": "3rdparty/protobuf/protobuf",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "Protocol Buffers",
-          "license": "BSD-3-Clause"
-        },
-        {
-          "name": "Abseil",
-          "license": "Apache-2.0"
-        },
-        {
-          "name": "utf8_range",
-          "license": "MIT"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/protobuf/protobuf/LICENSE",
@@ -4119,12 +4012,7 @@
       "required_notice": true,
       "submodule": "3rdparty/pugixml",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "pugixml",
-          "license": "MIT"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/pugixml/LICENSE.md",
@@ -4142,12 +4030,7 @@
       "required_notice": true,
       "submodule": "3rdparty/yaml-cpp/yaml-cpp",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "yaml-cpp",
-          "license": "MIT"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/yaml-cpp/yaml-cpp/LICENSE",
@@ -4164,7 +4047,7 @@
       "status": "OBSERVED_ENV_HEADER",
       "required_notice": true,
       "submodule": "3rdparty/zlib/zlib",
-      "submodule_state": "uninitialized",
+      "submodule_state": "initialized",
       "json_claims": [],
       "sources": [
         {
@@ -4188,12 +4071,7 @@
       "required_notice": true,
       "submodule": "3rdparty/zstd/zstd",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "Zstandard",
-          "license": "BSD-3-Clause"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/zstd/zstd/LICENSE",
@@ -4211,24 +4089,7 @@
       "required_notice": true,
       "submodule": "3rdparty/libchdr",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "libchdr",
-          "license": "BSD-3-Clause"
-        },
-        {
-          "name": "LZMA SDK",
-          "license": "Public domain"
-        },
-        {
-          "name": "miniz",
-          "license": "MIT"
-        },
-        {
-          "name": "Zstandard",
-          "license": "BSD-3-Clause"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/libchdr/LICENSE.txt",
@@ -4251,12 +4112,7 @@
       "required_notice": true,
       "submodule": "3rdparty/libpng/libpng",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "libpng",
-          "license": "libpng-2.0"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/libpng/libpng/LICENSE",
@@ -4286,12 +4142,7 @@
       "required_notice": true,
       "submodule": "3rdparty/rtmidi/rtmidi",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "RtMidi",
-          "license": "MIT"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/rtmidi/rtmidi/LICENSE",
@@ -4309,12 +4160,7 @@
       "required_notice": true,
       "submodule": null,
       "submodule_state": null,
-      "json_claims": [
-        {
-          "name": "librashader",
-          "license": "MPL-2.0"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/librashader/LICENSE.md",
@@ -4343,12 +4189,7 @@
       "required_notice": true,
       "submodule": null,
       "submodule_state": null,
-      "json_claims": [
-        {
-          "name": "FFmpeg",
-          "license": "LGPL-2.1-or-later"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "android/ffmpeg.cmake",
@@ -4372,7 +4213,7 @@
         }
       ],
       "notes": "Android builds FFmpeg 8.1.1 from the official tarball (SHA512 pinned in android/build-ffmpeg.sh), not from 3rdparty/ffmpeg (state=None). The repository has no FFmpeg licence file; gen_open_source_licenses.py reads 3rdparty/ffmpeg/copyright, which is absent while that submodule is uninitialised.",
-      "json_claim": "LGPL-2.1-or-later"
+      "json_claim": null
     },
     {
       "key": "mimalloc",
@@ -4382,12 +4223,7 @@
       "required_notice": true,
       "submodule": "3rdparty/mimalloc/mimalloc",
       "submodule_state": "initialized",
-      "json_claims": [
-        {
-          "name": "mimalloc",
-          "license": "MIT"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/mimalloc/mimalloc/LICENSE",
@@ -4404,10 +4240,10 @@
       "status": "UNKNOWN_SUBMODULE_UNINITIALIZED",
       "required_notice": false,
       "submodule": "3rdparty/opencv/opencv",
-      "submodule_state": "uninitialized",
+      "submodule_state": "initialized",
       "json_claims": [],
       "sources": [],
-      "notes": "USE_SYSTEM_OPENCV=OFF selects the else() branch that builds nothing. licence file/source absent (submodule 3rdparty/opencv/opencv state=uninitialized); UNKNOWN, not inferred from package metadata"
+      "notes": "USE_SYSTEM_OPENCV=OFF selects the else() branch that builds nothing. licence file/source absent (submodule 3rdparty/opencv/opencv state=initialized); UNKNOWN, not inferred from package metadata"
     },
     {
       "key": "discord-rpc",
@@ -4416,10 +4252,10 @@
       "status": "UNKNOWN_SUBMODULE_UNINITIALIZED",
       "required_notice": false,
       "submodule": "3rdparty/discord-rpc/discord-rpc",
-      "submodule_state": "uninitialized",
+      "submodule_state": "initialized",
       "json_claims": [],
       "sources": [],
-      "notes": "USE_DISCORD_RPC=OFF and BUILD_DESKTOP_FRONTEND=OFF; not built on Android. App-side Discord Social SDK is a separate proprietary optional bundle. licence file/source absent (submodule 3rdparty/discord-rpc/discord-rpc state=uninitialized); UNKNOWN, not inferred from package metadata"
+      "notes": "USE_DISCORD_RPC=OFF and BUILD_DESKTOP_FRONTEND=OFF; not built on Android. App-side Discord Social SDK is a separate proprietary optional bundle. licence file/source absent (submodule 3rdparty/discord-rpc/discord-rpc state=initialized); UNKNOWN, not inferred from package metadata"
     },
     {
       "key": "feralinteractive",
@@ -4428,10 +4264,10 @@
       "status": "UNKNOWN_SUBMODULE_UNINITIALIZED",
       "required_notice": false,
       "submodule": "3rdparty/feralinteractive/feralinteractive",
-      "submodule_state": "uninitialized",
+      "submodule_state": "initialized",
       "json_claims": [],
       "sources": [],
-      "notes": "CMAKE_SYSTEM_NAME=Android does not match the Linux branch; INTERFACE only. licence file/source absent (submodule 3rdparty/feralinteractive/feralinteractive state=uninitialized); UNKNOWN, not inferred from package metadata"
+      "notes": "CMAKE_SYSTEM_NAME=Android does not match the Linux branch; INTERFACE only. licence file/source absent (submodule 3rdparty/feralinteractive/feralinteractive state=initialized); UNKNOWN, not inferred from package metadata"
     },
     {
       "key": "zerofg",
@@ -4441,20 +4277,7 @@
       "required_notice": false,
       "submodule": null,
       "submodule_state": null,
-      "json_claims": [
-        {
-          "name": "ZeroFG",
-          "license": "GPL-2.0-or-later"
-        },
-        {
-          "name": "Xenia",
-          "license": "BSD-3-Clause"
-        },
-        {
-          "name": "{fmt}",
-          "license": "MIT"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "android/CMakeLists.txt",
@@ -4487,8 +4310,8 @@
         },
         {
           "file": "README.md",
-          "line": 111,
-          "text": "GPL-2.0-only, the same as RPCS3. See LICENSE. Some files may be licensed"
+          "line": 5,
+          "text": "[RPCS3](https://github.com/RPCS3/rpcs3) core, licensed GPL-2.0-only."
         },
         {
           "file": "android/CMakeLists.txt",
@@ -4506,12 +4329,7 @@
       "required_notice": true,
       "submodule": null,
       "submodule_state": null,
-      "json_claims": [
-        {
-          "name": "Abseil",
-          "license": "Apache-2.0"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/protobuf/CMakeLists.txt",
@@ -4534,12 +4352,7 @@
       "required_notice": true,
       "submodule": null,
       "submodule_state": null,
-      "json_claims": [
-        {
-          "name": "utf8_range",
-          "license": "MIT"
-        }
-      ],
+      "json_claims": [],
       "sources": [],
       "notes": "Source/licence text not inspected locally; JSON lists MIT."
     },
@@ -4551,12 +4364,7 @@
       "required_notice": true,
       "submodule": null,
       "submodule_state": null,
-      "json_claims": [
-        {
-          "name": "Speex resampler",
-          "license": "BSD-3-Clause"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/cubeb/cubeb/subprojects/speex/speex_resampler.h",
@@ -4574,12 +4382,7 @@
       "required_notice": true,
       "submodule": null,
       "submodule_state": null,
-      "json_claims": [
-        {
-          "name": "LZMA SDK",
-          "license": "Public domain"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/libchdr/deps/lzma-26.02/LICENSE",
@@ -4597,12 +4400,7 @@
       "required_notice": true,
       "submodule": null,
       "submodule_state": null,
-      "json_claims": [
-        {
-          "name": "miniz",
-          "license": "MIT"
-        }
-      ],
+      "json_claims": [],
       "sources": [
         {
           "file": "3rdparty/libchdr/deps/miniz-3.1.2/miniz.c",
@@ -4656,16 +4454,6 @@
           "file": "3rdparty/wolfssl/wolfssl/src/ssl.c",
           "line": 9,
           "text": "* the Free Software Foundation; either version 3 of the License, or"
-        },
-        {
-          "file": "README.md",
-          "line": 114,
-          "text": "Based on RPCS3, https://github.com/RPCS3/rpcs3"
-        },
-        {
-          "file": "android/armsx3-ui/app/src/main/assets/licenses/open_source_licenses.json",
-          "line": 150,
-          "text": "\"name\": \"wolfSSL\","
         }
       ],
       "action": "Documented basis: ARMSX3 as declared RPCS3 derivative elects GPLv2 under the LICENSING exception; legal review of derivative coverage remains a residual risk. Update THIRD_PARTY_NOTICES with verbatim COPYING (GPLv3) + LICENSING text; no commercial license obtained.",
@@ -4796,18 +4584,13 @@
         },
         {
           "file": "android/src/armsx3-core.cpp",
-          "line": 2625,
+          "line": 2626,
           "text": "void remote_play_on_run();"
         },
         {
           "file": "3rdparty/miniupnp/miniupnp/miniupnpc/LICENSE",
           "line": 1,
           "text": "BSD 3-Clause License"
-        },
-        {
-          "file": "android/armsx3-ui/app/build.gradle.kts",
-          "line": 324,
-          "text": "implementation(libs.streamWebrtc)"
         }
       ],
       "action": "Guard remote_play_on_run() in android/src/armsx3-core.cpp (cross-scope) or enable remote play; decide whether WebRTC/UPnP app-side code should be removed/stubbed when disabled."
@@ -4819,23 +4602,7 @@
       "status": "PROPRIETARY_OPTIONAL",
       "observed": "JSON lists Discord Social SDK as Proprietary; README says not redistributed; build.gradle adds app/libs/discord_partner_sdk.aar only if the file exists. Core USE_DISCORD_RPC=OFF.",
       "issue": "Proprietary SDK cannot be relicensed under GPL-2.0-only; must remain optional/downloaded by user if used; not part of core build.",
-      "evidence": [
-        {
-          "file": "android/armsx3-ui/app/src/main/assets/licenses/open_source_licenses.json",
-          "line": 968,
-          "text": "\"name\": \"Discord Social SDK\","
-        },
-        {
-          "file": "android/armsx3-ui/app/build.gradle.kts",
-          "line": 294,
-          "text": "if (file(\"libs/discord_partner_sdk.aar\").exists()) {"
-        },
-        {
-          "file": "README.md",
-          "line": 83,
-          "text": "The Discord Social SDK is proprietary and is not redistributed here. Get it from"
-        }
-      ],
+      "evidence": [],
       "action": "Keep out of FOSS source/distribution; document optional download."
     },
     {
@@ -4850,11 +4617,6 @@
           "file": "3rdparty/zlib/CMakeLists.txt",
           "line": 3,
           "text": "find_package(ZLIB QUIET REQUIRED)"
-        },
-        {
-          "file": "android/armsx3-ui/app/src/main/assets/licenses/open_source_licenses.json",
-          "line": 1,
-          "text": "{"
         }
       ],
       "action": "Add zlib notice (zlib license) to THIRD_PARTY_NOTICES."
@@ -4864,7 +4626,7 @@
       "component": "FFmpeg / 3rdparty/ffmpeg",
       "severity": "MEDIUM",
       "status": "UNKNOWN_LOCAL_LICENSE",
-      "observed": "3rdparty/ffmpeg submodule state=uninitialized; Android FFmpeg comes from tarball 8.1.1 with SHA512; gen_open_source_licenses.py expects 3rdparty/ffmpeg/copyright.",
+      "observed": "3rdparty/ffmpeg submodule state=initialized; Android FFmpeg comes from tarball 8.1.1 with SHA512; gen_open_source_licenses.py expects 3rdparty/ffmpeg/copyright.",
       "issue": "Cannot reproduce or verify LGPL text from the tree without initialising the submodule or reading the tarball; licence generator fails on missing 3rdparty/ffmpeg/copyright.",
       "evidence": [
         {
@@ -4890,7 +4652,7 @@
       "component": "7zip SDK",
       "severity": "INFO",
       "status": "UNKNOWN_SUBMODULE_UNINITIALIZED",
-      "observed": "3rdparty/7zip/7zip submodule state=uninitialized; on Android 3rdparty/7zip/CMakeLists only creates an INTERFACE target (no sources compiled).",
+      "observed": "3rdparty/7zip/7zip submodule state=present; on Android 3rdparty/7zip/CMakeLists only creates an INTERFACE target (no sources compiled).",
       "issue": "Unknown licence locally; does not affect the Android core build because no 7zip source is compiled on Android.",
       "evidence": [
         {
@@ -4921,12 +4683,12 @@
         },
         {
           "file": "README.md",
-          "line": 51,
-          "text": "`76bb24329e8bf5f39704eb10d21b9a80befa7c81` (20250512.1); pass"
+          "line": 58,
+          "text": "protobuf at commit `76bb24329e8bf5f39704eb10d21b9a80befa7c81`. Pass"
         },
         {
           "file": "README.md",
-          "line": 52,
+          "line": 59,
           "text": "`-DFETCHCONTENT_SOURCE_DIR_ABSL=<checkout>` for an offline configure."
         }
       ],
@@ -4935,9 +4697,9 @@
   ],
   "license_json_comparison": {
     "json_path": "android/armsx3-ui/app/src/main/assets/licenses/open_source_licenses.json",
-    "json_exists": true,
-    "json_sha256": "0eb3ed4ae22d5d556510840a816bf65f6a77a7a76cf61672b549e6caed40c516",
-    "component_count": 75,
+    "json_exists": false,
+    "json_sha256": null,
+    "component_count": 0,
     "basis": "tools/deps/manifests/deps.json",
     "basis_files": {
       "tools/deps/manifests/deps.json": true,
@@ -4984,208 +4746,192 @@
     ],
     "missing_from_json": [
       {
+        "name": "glslang",
+        "matrix_key": "glslang",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "SPIRV-Cross",
+        "matrix_key": "spirv-cross",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "LLVM (with libc++)",
+        "matrix_key": "llvm",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "AsmJit",
+        "matrix_key": "asmjit",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "cubeb",
+        "matrix_key": "cubeb",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "Speex resampler",
+        "matrix_key": "cubeb",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "Oboe",
+        "matrix_key": "oboe",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "SoundTouch",
+        "matrix_key": "soundtouch",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "HIDAPI",
+        "matrix_key": "hidapi",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "libusb",
+        "matrix_key": "libusb",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "Fusion",
+        "matrix_key": "fusion",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "miniupnpc",
+        "matrix_key": "miniupnpc",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "wolfSSL",
+        "matrix_key": "wolfssl",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "curl",
+        "matrix_key": "curl",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "Protocol Buffers",
+        "matrix_key": "protobuf",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "Abseil",
+        "matrix_key": "protobuf",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "utf8_range",
+        "matrix_key": "protobuf",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "pugixml",
+        "matrix_key": "pugixml",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "yaml-cpp",
+        "matrix_key": "yaml-cpp",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "Zstandard",
+        "matrix_key": "libchdr",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "libchdr",
+        "matrix_key": "libchdr",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "LZMA SDK",
+        "matrix_key": "libchdr",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "miniz",
+        "matrix_key": "libchdr",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "libpng",
+        "matrix_key": "libpng",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "RtMidi",
+        "matrix_key": "rtmidi",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "librashader",
+        "matrix_key": "librashader",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "FFmpeg",
+        "matrix_key": "ffmpeg",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "mimalloc",
+        "matrix_key": "mimalloc",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "sse2neon",
+        "matrix_key": "vendored/in-tree",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "unordered_dense",
+        "matrix_key": "vendored/in-tree",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "stb",
+        "matrix_key": "vendored/in-tree",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "Vulkan Memory Allocator",
+        "matrix_key": "vendored/in-tree",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "AMD FidelityFX Super Resolution 1",
+        "matrix_key": "vendored/in-tree",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "Snapdragon Game Super Resolution",
+        "matrix_key": "vendored/in-tree",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "lsfg-vk",
+        "matrix_key": "vendored/in-tree",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
+        "name": "DXVK (DXBC translation)",
+        "matrix_key": "vendored/in-tree",
+        "reason": "expected core component absent from open_source_licenses.json components"
+      },
+      {
         "name": "zlib (NDK sysroot)",
         "matrix_key": "zlib",
         "reason": "USE_SYSTEM_ZLIB=ON links NDK sysroot libz.a; JSON has no zlib component"
       }
     ],
-    "extra_in_json": [
-      {
-        "name": "ARMSX3",
-        "license": "GPL-2.0-only",
-        "category": "project"
-      },
-      {
-        "name": "ARMSX2 Turnip (Mesa)",
-        "license": "MIT",
-        "category": "app_side_native"
-      },
-      {
-        "name": "ZeroFG",
-        "license": "GPL-2.0-or-later",
-        "category": "core_optional_off_default"
-      },
-      {
-        "name": "Xenia",
-        "license": "BSD-3-Clause",
-        "category": "core_optional_off_default"
-      },
-      {
-        "name": "{fmt}",
-        "license": "MIT",
-        "category": "core_optional_off_default"
-      },
-      {
-        "name": "libadrenotools",
-        "license": "BSD-2-Clause",
-        "category": "app_side_native"
-      },
-      {
-        "name": "Flurry",
-        "license": "BSD-3-Clause",
-        "category": "app_side_native"
-      },
-      {
-        "name": "Really Slick Screensavers",
-        "license": "GPL-2.0-or-later",
-        "category": "app_side_native"
-      },
-      {
-        "name": "ANGLE",
-        "license": "BSD-3-Clause",
-        "category": "app_side_native"
-      },
-      {
-        "name": "WebRTC",
-        "license": "BSD-3-Clause",
-        "category": "app_side_native"
-      },
-      {
-        "name": "stream-webrtc-android",
-        "license": "Apache-2.0",
-        "category": "app_side_native"
-      },
-      {
-        "name": "BoringSSL",
-        "license": "Apache-2.0 and others",
-        "category": "app_side_native"
-      },
-      {
-        "name": "libvpx",
-        "license": "BSD-3-Clause",
-        "category": "app_side_native"
-      },
-      {
-        "name": "libaom",
-        "license": "BSD-2-Clause",
-        "category": "app_side_native"
-      },
-      {
-        "name": "dav1d",
-        "license": "BSD-2-Clause",
-        "category": "app_side_native"
-      },
-      {
-        "name": "libsrtp",
-        "license": "BSD-3-Clause",
-        "category": "app_side_native"
-      },
-      {
-        "name": "usrsctp",
-        "license": "BSD-3-Clause",
-        "category": "app_side_native"
-      },
-      {
-        "name": "libyuv",
-        "license": "BSD-3-Clause",
-        "category": "app_side_native"
-      },
-      {
-        "name": "Opus",
-        "license": "BSD-3-Clause",
-        "category": "app_side_native"
-      },
-      {
-        "name": "libevent",
-        "license": "BSD-3-Clause",
-        "category": "app_side_native"
-      },
-      {
-        "name": "Discord Social SDK",
-        "license": "Proprietary",
-        "category": "app_side_native"
-      },
-      {
-        "name": "AndroidX and Jetpack Compose",
-        "license": "Apache-2.0",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "Material Components for Android",
-        "license": "Apache-2.0",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "Accompanist",
-        "license": "Apache-2.0",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "Kotlin, kotlinx.coroutines and kotlinx.serialization",
-        "license": "Apache-2.0",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "JetBrains Java Annotations",
-        "license": "Apache-2.0",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "Coil",
-        "license": "Apache-2.0",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "OkHttp and Okio",
-        "license": "Apache-2.0",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "Guava ListenableFuture",
-        "license": "Apache-2.0",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "Error Prone annotations",
-        "license": "Apache-2.0",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "JSpecify",
-        "license": "Apache-2.0",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "compose-icons",
-        "license": "MIT",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "Font Awesome Free",
-        "license": "CC-BY-4.0, OFL-1.1 and MIT",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "Line Awesome",
-        "license": "MIT",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "Bebas Neue",
-        "license": "OFL-1.1",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "Echoes of the Past",
-        "license": "CC0-1.0",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "Solar System Scope planet maps",
-        "license": "CC-BY-4.0",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "Planck cosmic microwave background map",
-        "license": "CC-BY-4.0",
-        "category": "app_side_ui"
-      },
-      {
-        "name": "HYG star database",
-        "license": "CC-BY-SA-4.0",
-        "category": "app_side_ui"
-      }
-    ],
+    "extra_in_json": [],
     "gen_script_text_sources": [
       {
         "file": "android/tools/gen_open_source_licenses.py",
@@ -5209,7 +4955,7 @@
         "file": "android/tools/gen_open_source_licenses.py",
         "line": 76,
         "ref": "3rdparty/ffmpeg/copyright",
-        "exists": false
+        "exists": true
       },
       {
         "file": "android/tools/gen_open_source_licenses.py",
@@ -5332,21 +5078,14 @@
         "exists": true
       }
     ],
-    "gen_script_missing_sources": [
-      {
-        "file": "android/tools/gen_open_source_licenses.py",
-        "line": 76,
-        "ref": "3rdparty/ffmpeg/copyright",
-        "exists": false
-      }
-    ],
+    "gen_script_missing_sources": [],
     "error": null
   },
   "shell_notices": {
     "available": true,
-    "root": "/home/vgpnk/Projects/ps3apk/.tower/worktrees/shell",
-    "head": "3d6baaf9e4748b8b0411a6d45001c7559680a1f6",
-    "branch": "tower/ps3apk/shell",
+    "root": "/home/vgpnk/Projects/ps3apk",
+    "head": "432bd66353502d112b97e76b544562475805ccd1",
+    "branch": "tower/ps3apk/integration",
     "files": {
       "open_source_licenses.json": false,
       "GPL-2.0.txt": true,
@@ -5355,14 +5094,8 @@
     "gpl_2_0_sha256": "39db8f9acf036595a2566ea3fe560bc7bd65d8749f088e0f4a4ef2f8a6cb4b34",
     "repo_license_sha256": "39db8f9acf036595a2566ea3fe560bc7bd65d8749f088e0f4a4ef2f8a6cb4b34",
     "gpl_matches_repo_license": true,
-    "pending_markers": [
-      {
-        "file": "android/armsx3-ui/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt",
-        "line": 17,
-        "text": "[PENDING PARENT INTEGRATION — verified third-party entries from Core's dependency"
-      }
-    ],
-    "pending_integration": true,
+    "pending_markers": [],
+    "pending_integration": false,
     "required_core_notice_entries": [
       "glslang",
       "SPIRV-Cross",
@@ -5394,8 +5127,7 @@
       "LZMA SDK",
       "miniz"
     ],
-    "present_core_notice_entries": [],
-    "missing_core_notice_entries": [
+    "present_core_notice_entries": [
       "glslang",
       "SPIRV-Cross",
       "LLVM",
@@ -5426,6 +5158,7 @@
       "LZMA SDK",
       "miniz"
     ],
+    "missing_core_notice_entries": [],
     "notice_rel": "android/armsx3-ui/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt",
     "notice_first_line": {
       "file": "android/armsx3-ui/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt",
@@ -6151,103 +5884,21 @@
       {
         "key": "remote-play",
         "name": "remote-play",
-        "state": "OFF_INCONSISTENT",
+        "state": "OFF",
         "effective": false,
-        "reason": "ARMSX3_ENABLE_REMOTE_PLAY=OFF switch incomplete: remote_play.cpp and remote_play_upnp.cpp are excluded from the OFF path and VK files are guarded, but 2 unguarded reference(s) remain in android/src/armsx3-core.cpp (remote_play_on_run() is not compiled when remote_play.cpp is excluded) -> undefined symbol / link or dlopen failure; cross-scope guard required."
+        "reason": "ARMSX3_ENABLE_REMOTE_PLAY=OFF consistent: remote_play.cpp and remote_play_upnp.cpp are only added in the ON branch; ARMSX3_NO_REMOTE_PLAY is defined for rpcs3_emu and armsx3-core; all core references are guarded; app-side UPnP entry points are dlsym()'d and absent (nullptr) when excluded; miniupnpc remains linked for RPCN/NP UPnP."
       }
     ],
-    "uninitialized_submodules": [
-      {
-        "path": "3rdparty/7zip/7zip",
-        "state": "uninitialized",
-        "matrix_keys": [],
-        "needed_by_android_core": false,
-        "declared_in_gitmodules": true
-      },
-      {
-        "path": "3rdparty/FAudio",
-        "state": "uninitialized",
-        "matrix_keys": [
-          "faudio"
-        ],
-        "needed_by_android_core": false,
-        "declared_in_gitmodules": true
-      },
-      {
-        "path": "3rdparty/discord-rpc/discord-rpc",
-        "state": "uninitialized",
-        "matrix_keys": [
-          "discord-rpc"
-        ],
-        "needed_by_android_core": false,
-        "declared_in_gitmodules": true
-      },
-      {
-        "path": "3rdparty/feralinteractive/feralinteractive",
-        "state": "uninitialized",
-        "matrix_keys": [
-          "feralinteractive"
-        ],
-        "needed_by_android_core": false,
-        "declared_in_gitmodules": true
-      },
-      {
-        "path": "3rdparty/ffmpeg",
-        "state": "uninitialized",
-        "matrix_keys": [],
-        "needed_by_android_core": false,
-        "declared_in_gitmodules": true
-      },
-      {
-        "path": "3rdparty/libsdl-org/SDL",
-        "state": "uninitialized",
-        "matrix_keys": [
-          "sdl3"
-        ],
-        "needed_by_android_core": false,
-        "declared_in_gitmodules": true
-      },
-      {
-        "path": "3rdparty/opencv/opencv",
-        "state": "uninitialized",
-        "matrix_keys": [
-          "opencv"
-        ],
-        "needed_by_android_core": false,
-        "declared_in_gitmodules": true
-      },
-      {
-        "path": "3rdparty/zlib/zlib",
-        "state": "uninitialized",
-        "matrix_keys": [
-          "zlib"
-        ],
-        "needed_by_android_core": false,
-        "declared_in_gitmodules": true
-      }
-    ],
-    "cross_scope_blockers": [
-      {
-        "file": "android/src/armsx3-core.cpp",
-        "line": 2625,
-        "text": "void remote_play_on_run();",
-        "why": "compiled in the ARMSX3_ENABLE_REMOTE_PLAY=OFF path while src/remote_play.cpp is not compiled; needs an ARMSX3_NO_REMOTE_PLAY guard in this file (outside tools/deps/audit/**)"
-      },
-      {
-        "file": "android/src/armsx3-core.cpp",
-        "line": 2642,
-        "text": ".on_run = [](auto...) { remote_play_on_run(); },",
-        "why": "compiled in the ARMSX3_ENABLE_REMOTE_PLAY=OFF path while src/remote_play.cpp is not compiled; needs an ARMSX3_NO_REMOTE_PLAY guard in this file (outside tools/deps/audit/**)"
-      }
-    ],
+    "uninitialized_submodules": [],
+    "cross_scope_blockers": [],
     "so_artifacts": {
       "build-android/android/libarmsx3-core.so": {
         "exists": false,
         "size_bytes": null
       },
       "android/armsx3-ui/app/src/main/jniLibs/arm64-v8a/libarmsx3-core.so": {
-        "exists": false,
-        "size_bytes": null
+        "exists": true,
+        "size_bytes": 94317280
       }
     }
   },
@@ -6256,13 +5907,13 @@
       "kind": "license",
       "component": "FAudio",
       "status": "UNKNOWN_SUBMODULE_UNINITIALIZED",
-      "detail": "USE_FAUDIO=OFF; not built on Android. licence file/source absent (submodule 3rdparty/FAudio state=uninitialized); UNKNOWN, not inferred from package metadata"
+      "detail": "USE_FAUDIO=OFF; not built on Android. licence file/source absent (submodule 3rdparty/FAudio state=initialized); UNKNOWN, not inferred from package metadata"
     },
     {
       "kind": "license",
       "component": "SDL3",
       "status": "UNKNOWN_SUBMODULE_UNINITIALIZED",
-      "detail": "USE_SDL=OFF; SDL3_TARGET is 3rdparty_dummy_lib; not built on Android. licence file/source absent (submodule 3rdparty/libsdl-org/SDL state=uninitialized); UNKNOWN, not inferred from package metadata"
+      "detail": "USE_SDL=OFF; SDL3_TARGET is 3rdparty_dummy_lib; not built on Android. licence file/source absent (submodule 3rdparty/libsdl-org/SDL state=initialized); UNKNOWN, not inferred from package metadata"
     },
     {
       "kind": "license",
@@ -6280,19 +5931,19 @@
       "kind": "license",
       "component": "OpenCV",
       "status": "UNKNOWN_SUBMODULE_UNINITIALIZED",
-      "detail": "USE_SYSTEM_OPENCV=OFF selects the else() branch that builds nothing. licence file/source absent (submodule 3rdparty/opencv/opencv state=uninitialized); UNKNOWN, not inferred from package metadata"
+      "detail": "USE_SYSTEM_OPENCV=OFF selects the else() branch that builds nothing. licence file/source absent (submodule 3rdparty/opencv/opencv state=initialized); UNKNOWN, not inferred from package metadata"
     },
     {
       "kind": "license",
       "component": "discord-rpc",
       "status": "UNKNOWN_SUBMODULE_UNINITIALIZED",
-      "detail": "USE_DISCORD_RPC=OFF and BUILD_DESKTOP_FRONTEND=OFF; not built on Android. App-side Discord Social SDK is a separate proprietary optional bundle. licence file/source absent (submodule 3rdparty/discord-rpc/discord-rpc state=uninitialized); UNKNOWN, not inferred from package metadata"
+      "detail": "USE_DISCORD_RPC=OFF and BUILD_DESKTOP_FRONTEND=OFF; not built on Android. App-side Discord Social SDK is a separate proprietary optional bundle. licence file/source absent (submodule 3rdparty/discord-rpc/discord-rpc state=initialized); UNKNOWN, not inferred from package metadata"
     },
     {
       "kind": "license",
       "component": "feralinteractive (GameMode)",
       "status": "UNKNOWN_SUBMODULE_UNINITIALIZED",
-      "detail": "CMAKE_SYSTEM_NAME=Android does not match the Linux branch; INTERFACE only. licence file/source absent (submodule 3rdparty/feralinteractive/feralinteractive state=uninitialized); UNKNOWN, not inferred from package metadata"
+      "detail": "CMAKE_SYSTEM_NAME=Android does not match the Linux branch; INTERFACE only. licence file/source absent (submodule 3rdparty/feralinteractive/feralinteractive state=initialized); UNKNOWN, not inferred from package metadata"
     },
     {
       "kind": "license",
@@ -6317,93 +5968,7 @@
       "component": "Speex resampler",
       "status": "JSON_ONLY_CLAIM",
       "detail": "No standalone licence file in the speex subdir was inspected; JSON lists BSD-3-Clause. cubeb's CMake uses BUNDLE_SPEEX=TRUE."
-    },
-    {
-      "kind": "submodule",
-      "component": "FAudio",
-      "status": "uninitialized",
-      "detail": "3rdparty/FAudio (matrix state=OFF; Disabled by configure.sh (USE_FAUDIO=OFF); note USE_SYSTEM_FAUDIO is not explicitly pinned in configure.sh (covered by USE_SYSTEM_* invariant).)"
-    },
-    {
-      "kind": "submodule",
-      "component": "SDL3",
-      "status": "uninitialized",
-      "detail": "3rdparty/libsdl-org/SDL (matrix state=OFF; USE_SDL=OFF -> SDL3_TARGET stays 3rdparty_dummy_lib; submodule not needed.)"
-    },
-    {
-      "kind": "submodule",
-      "component": "zlib",
-      "status": "uninitialized",
-      "detail": "3rdparty/zlib/zlib (matrix state=ON_SYSTEM; USE_SYSTEM_ZLIB=ON: NDK sysroot libz.a (zlib.h / libz.a in NDK). Submodule not used.)"
-    },
-    {
-      "kind": "submodule",
-      "component": "OpenCV",
-      "status": "uninitialized",
-      "detail": "3rdparty/opencv/opencv (matrix state=OFF; USE_SYSTEM_OPENCV=OFF selects the else() branch which warns and leaves OPENCV_TARGET=3rdparty_dummy_lib; OpenCV is not built on Android.)"
-    },
-    {
-      "kind": "submodule",
-      "component": "discord-rpc",
-      "status": "uninitialized",
-      "detail": "3rdparty/discord-rpc/discord-rpc (matrix state=OFF; USE_DISCORD_RPC=OFF and BUILD_DESKTOP_FRONTEND forced OFF on Android; app-side Discord Social SDK is a separate proprietary optional bundle.)"
-    },
-    {
-      "kind": "submodule",
-      "component": "feralinteractive (GameMode)",
-      "status": "uninitialized",
-      "detail": "3rdparty/feralinteractive/feralinteractive (matrix state=STUB; CMAKE_SYSTEM_NAME=Android does not match Linux regex; USE_GAMEMODE=OFF; INTERFACE target only, no sources linked. Submodule unused on Android.)"
     }
   ],
-  "blocked": [
-    {
-      "kind": "license_manifest",
-      "detail": "license manifest paths missing or absent",
-      "basis_files": {
-        "tools/deps/manifests/deps.json": true,
-        "tools/deps/manifests/LICENSES.md": true,
-        "3rdparty/BUILD": false
-      },
-      "gen_script_missing_sources": [
-        {
-          "file": "android/tools/gen_open_source_licenses.py",
-          "line": 76,
-          "ref": "3rdparty/ffmpeg/copyright",
-          "exists": false
-        }
-      ]
-    },
-    {
-      "kind": "so_artifact",
-      "detail": "libarmsx3-core.so not built in tree; so_audit.sh will report BLOCKED",
-      "searched": [
-        "build-android/android/libarmsx3-core.so",
-        "android/armsx3-ui/app/src/main/jniLibs/arm64-v8a/libarmsx3-core.so"
-      ]
-    },
-    {
-      "kind": "remote_play_cross_scope",
-      "detail": "ARMSX3_ENABLE_REMOTE_PLAY=OFF switch incomplete: remote_play.cpp and remote_play_upnp.cpp are excluded from the OFF path and VK files are guarded, but 2 unguarded reference(s) remain in android/src/armsx3-core.cpp (remote_play_on_run() is not compiled when remote_play.cpp is excluded) -> undefined symbol / link or dlopen failure; cross-scope guard required.",
-      "locations": [
-        {
-          "file": "android/src/armsx3-core.cpp",
-          "line": 2625
-        },
-        {
-          "file": "android/src/armsx3-core.cpp",
-          "line": 2642
-        }
-      ]
-    },
-    {
-      "kind": "shell_notice_pending",
-      "detail": "shell THIRD_PARTY_NOTICES.txt still contains PENDING placeholder",
-      "locations": [
-        {
-          "file": "android/armsx3-ui/app/src/main/assets/licenses/THIRD_PARTY_NOTICES.txt",
-          "line": 17
-        }
-      ]
-    }
-  ]
+  "blocked": []
 }

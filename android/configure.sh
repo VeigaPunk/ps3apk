@@ -28,7 +28,7 @@ fi
 # compiler was not. Other Android ports pin the NDK 29 line for the same reason.
 : "${NDK_VERSION:=29.0.14206865}"
 : "${CMAKE_VERSION:=3.30.5}"
-: "${ANDROID_API:=33}"          # standard build platform; legacy/API29 via ANDROID_API=29 or build-variants.sh
+: "${ANDROID_API:=33}"          # standalone app minSdk and core platform are both API 33
 : "${BUILD_DIR:=$ROOT/build-android}"
 
 NDK="$ANDROID_HOME/ndk/$NDK_VERSION"

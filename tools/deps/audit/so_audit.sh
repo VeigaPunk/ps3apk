@@ -224,7 +224,7 @@ fi
 while IFS= read -r lib; do
   [ -n "$lib" ] || continue
   case "$lib" in
-    libc.so|libm.so|libdl.so|liblog.so|libandroid.so|libaaudio.so|libOpenSLES.so|libvulkan.so|libz.so|libnativewindow.so|libmediandk.so|libcamera2ndk.so|libjnigraphics.so|librt.so|libstdc++.so|libsync.so)
+    libc.so|libm.so|libdl.so|liblog.so|libandroid.so|libaaudio.so|libOpenSLES.so|libvulkan.so|libz.so|libnativewindow.so|libmediandk.so|libcamera2ndk.so|libjnigraphics.so|librt.so|libstdc++.so|libsync.so|libamidi.so)
       add_needed "$lib" "ALLOWED" "Android platform/bionic library (NDK sysroot)"
       ;;
     libGLESv2.so|libGLESv3.so|libEGL.so)

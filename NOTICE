@@ -1,0 +1,91 @@
+ps3apk — third-party notices
+============================
+
+This APK contains the RPCS3-derived ARMSX3 emulator core and a minimal
+Android shell. The combined work is licensed GPL-2.0-only; the full text
+is in GPL-2.0.txt. Corresponding source is the ps3apk repository.
+User-supplied firmware and game files are not included.
+
+Bundled components and license texts
+------------------------------------
+Abseil — Apache-2.0
+  assets/licenses/third-party/abseil.txt sha256:c79a7fea0e3cac04cd43f20e7b648e5a0ff8fa5344e644b0ee09ca1162b62747
+asmjit — Zlib
+  assets/licenses/third-party/asmjit.txt sha256:a80880a56c0f7f1e8cf838544ff193d30e66dd562c117e07acba58c9063c62f9
+cubeb — ISC
+  assets/licenses/third-party/cubeb.txt sha256:44c6b5ae5ec3fe2fbc608b00e6f4896f4d2d5c7e525fcbaa3eaa3cf2f3d5a983
+curl — curl
+  assets/licenses/third-party/curl.txt sha256:82f2f4427d6545ee5aaac4f0b80428da6cc8ba41c2cf5da3a03680ec327b9681
+FFmpeg — LGPL-2.1-or-later (no --enable-gpl/--enable-nonfree)
+  assets/licenses/third-party/ffmpeg.txt sha256:246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30
+  Statically linked; LGPL-2.1 source and relinking obligations apply.
+fusion — MIT
+  assets/licenses/third-party/fusion.txt sha256:deea99a9e5920dc1cb5bfd7730fba6ca3fdab691bde7760aa1642e65c650ccca
+glslang — BSD-3-Clause and other licenses in LICENSE.txt
+  assets/licenses/third-party/glslang.txt sha256:17e70c676e1521ff3e4686f04a2053d93a7e28a33be8de7ec37ab0ff72feb677
+hidapi — BSD-3-Clause (selected from tri-license)
+  assets/licenses/third-party/hidapi.txt sha256:30eb1bef29b46f8ba7ab8b416035dbd93cb034a45481dd97815b944284582cd2
+libchdr — BSD-3-Clause
+  assets/licenses/third-party/libchdr.txt sha256:e3989a7aee74a91b8cdbdfe204a6b8d03288863ec7533a21c51f1a987ba73539
+libpng — libpng
+  assets/licenses/third-party/libpng.txt sha256:bdb0a645ea18c60507d0368379b1ac5474b92255fcc2d115e07486a7672ba526
+librashader — MIT loader header; MPL-2.0 project license
+  assets/licenses/third-party/librashader.txt sha256:69c15395f33bc9ce8e1d8b6cef42b7e49cdec4c6f5233d4b9cfc4bfa335f97f9
+  Only the MIT-licensed loader header is compiled into the core; no external librashader.so is shipped.
+libusb — LGPL-2.1-or-later
+  assets/licenses/third-party/libusb.txt sha256:5df07007198989c622f5d41de8d703e7bef3d0e79d62e24332ee739a452af62a
+  Statically linked; LGPL-2.1-or-later source and relinking obligations apply.
+LLVM — Apache-2.0 WITH LLVM-exception
+  assets/licenses/third-party/llvm.txt sha256:8d85c1057d742e597985c7d4e6320b015a9139385cff4cbae06ffc0ebe89afee
+LZMA SDK — Public domain
+  assets/licenses/third-party/lzma-sdk.txt sha256:80a299fe3660988ee37f93b21777b1352a7dd0375f6e0747950ad3b0386675e1
+mimalloc — MIT
+  assets/licenses/third-party/mimalloc.txt sha256:82ade5d7d9b029044b5fbbc326207fc47c2d44ee4dd71e8a559c36d728217de9
+miniupnpc — BSD-3-Clause
+  assets/licenses/third-party/miniupnpc.txt sha256:52bdad87d7aefe3eab35cb02426aa748510f9398a1e2d520d93bcbb18f10dd11
+miniz — MIT
+  assets/licenses/third-party/miniz.txt sha256:0115478d567121238cf6cc1c0c361926cf07a49d9e4c9e66da97fac6a01646b3
+oboe — Apache-2.0
+  assets/licenses/third-party/oboe.txt sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+protobuf — BSD-3-Clause
+  assets/licenses/third-party/protobuf.txt sha256:6e5e117324afd944dcf67f36cf329843bc1a92229a8cd9bb573d7a83130fea7d
+pugixml — MIT
+  assets/licenses/third-party/pugixml.txt sha256:90974fbb120e966b452654eaae3ba6ee55f3647db3b28918a7649733ee99da97
+RtMidi — MIT
+  assets/licenses/third-party/rtmidi.txt sha256:7fa091d9c1aa492ebfcafa9f919d27bbce61e4f048ece2dfc3b7f93181e9e364
+SoundTouch — LGPL-2.1
+  assets/licenses/third-party/soundtouch.txt sha256:438277db75ec962aa4646bf2481a56d3153b0bfa0bb5a4694d267a1d4c3d3b6c
+  Statically linked; LGPL-2.1 source and relinking obligations apply.
+Speex resampler — BSD-3-Clause
+  assets/licenses/third-party/speex-resampler.txt sha256:f8480599e7e131e5f33b339cf03f11a92e1bd1d390166e4a1e3935f2952a6e13
+SPIRV-Cross — Apache-2.0
+  assets/licenses/third-party/spirv-cross.txt sha256:cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
+utf8_range — MIT
+  assets/licenses/third-party/utf8-range.txt sha256:02de69b64fc36d9e938f418e52723e42f0b2b226d58a9cb3c8dcbdf7059f5074
+wolfSSL — GPL-3.0-or-later default OR GPL-2.0 election under Exception Software 'RPCS3' (ARMSX3 is a declared RPCS3 derivative) OR commercial license (not obtained)
+  assets/licenses/third-party/wolfssl.txt sha256:fc45adf63d55ac1a8b7945cb547cd403068e047db1310c916f6127501b1df742
+yaml-cpp — MIT
+  assets/licenses/third-party/yaml-cpp.txt sha256:aa6fcc27be034e41e21dd832f9175bfe694a48491d9e14ff0fa278e19ad14f1b
+zlib (NDK sysroot) — Zlib
+  assets/licenses/third-party/zlib--ndk-sysroot.txt sha256:e32ff4e00d9d94930537635291da39e7e612703334bf6fde8c7f1686fe8a45a2
+  Provided by the Android NDK sysroot; license text from the matching zlib source is included for notice.
+zstd — BSD-3-Clause
+  assets/licenses/third-party/zstd.txt sha256:7055266497633c9025b777c78eb7235af13922117480ed5c674677adc381c9d8
+
+LGPL static-link source and relinking information
+-------------------------------------------------
+FFmpeg, SoundTouch and libusb are statically linked into libarmsx3-core.so.
+Their complete corresponding source, exact build scripts, toolchain pins and
+this repository's source are available from the ps3apk public source release
+when published. No public binary release exists while the quality gates are open.
+
+Legal review status
+-------------------
+The wolfSSL LICENSING file lists RPCS3 as Exception Software permitting GPLv2
+election; ARMSX3 is a declared RPCS3 derivative. Coverage of this derivative
+and interaction of Apache-2.0 components with GPL-2.0-only remain subject to
+final legal review before any public release. Nothing here asserts legal
+clearance or grants rights beyond the included license texts.
+
+Sony and game trademarks belong to their owners. This project is not affiliated
+with, endorsed by or sponsored by Sony Interactive Entertainment.

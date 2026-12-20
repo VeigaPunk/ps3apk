@@ -1,120 +1,99 @@
-ARMSX3
-======
+# PS3APK
 
-Uses the latest RPCS3 upstream code (the recent ARM64 improvements included). 
+A standalone minimal Android surface for running legally owned PS3 software.
+It is derived from [ARMSX3](https://github.com/ARMSX2/ARMSX3) and the
+[RPCS3](https://github.com/RPCS3/rpcs3) core, licensed GPL-2.0-only.
 
+## Status
 
-Building
---------
+Development and verification are in progress. **No public release is ready,
+and no PS3 game compatibility is claimed.**
 
- arm64-v8a and armv8.2 is supported. The toolchain is pinned:
+The only commercial-game acceptance target is multiplayer playability and
+connectivity for Call of Duty: Modern Warfare 2 (2009 PS3) and Call of Duty:
+Black Ops (2010 PS3). Campaign, Zombies, Spec Ops and other local modes are
+out of scope. MW2 and Black Ops must pass separately on the exact released APK.
+RPCN is not Sony PSN and does not interoperate with real PS3 consoles.
 
- - **NDK 29.0.14206865** (clang 21). Do not lower this to NDK 27 or 28: their
-   clang 18/19 does not propagate `[[noreturn]]` through temporaries, so
-   `fmt::throw_exception` fails `-Werror=return-type` across the core. The tree
-   does not weaken that warning.
- - **CMake 3.30.5** from the Android SDK (`$ANDROID_HOME/cmake/3.30.5`), plus
-   Ninja.
- - **JDK 17 or newer** for Gradle 9.9.4 / AGP 9.5.3 (the host used for
-   verification runs OpenJDK 21).
- - Android SDK: platform 36 and build-tools 36.0.0 for the app module
-   (`compileSdk`/`targetSdk` 36, `minSdk` 29). The core itself only needs the
-   NDK sysroot.
+The executable gate is in `tools/gate/`; release refusal is in
+`scripts/release/guard.py`; fixture provenance is in `fixtures/`. All rungs
+remain open until real evidence exists on physical ARM64 hardware with legal
+firmware, games, accounts and peers. Emulator output is preflight only.
 
-`android/configure.sh` defaults to `ANDROID_API=33` (`android-33`) and
-`ANDROID_ABI=arm64-v8a`. The app's `minSdk` is 29: for devices below API 33
-build the core with `ANDROID_API=29` (what `android/build-variants.sh` does for
-`legacy` and `a11`). `android/build-variants.sh` builds the release variants at
-API 29 (`legacy`/`a11`), API 33 (`a13`) and API 35 (`a15`) with the same NDK 29
-and CMake 3.30.5.
+## Standalone scope
 
-Clone with submodules, then fetch the non-submodule checkouts at their pinned
-commits (the full manifest, licences and offline verification script live in
-`tools/deps/manifests/`):
+The APK contains the native core and a pure-framework Java shell with zero
+declared runtime dependencies. Remote play/streaming, Discord, ZeroFG, a
+companion app and decorative UI features are excluded. User-supplied firmware
+and games are imported through Android's storage picker; nothing proprietary
+is bundled.
 
-    git clone --recursive https://github.com/ARMSX2/ARMSX3.git
-    cd ARMSX3
-    bash tools/deps/manifests/fetch-required.sh
-    # or manually:
-    git clone https://github.com/SnowflakePowered/librashader 3rdparty/librashader
-    git -C 3rdparty/librashader checkout 87e8a97b50516d997defeaa168173dcd185d4022
-    git clone https://github.com/bylaws/libadrenotools android/armsx3-ui/app/src/main/cpp/libadrenotools
-    git -C android/armsx3-ui/app/src/main/cpp/libadrenotools checkout 8fae8ce254dfc1344527e05301e43f37dea2df80
+Running the emulator requires a user-supplied PS3 firmware update
+(`PS3UPDAT.PUP`) obtained from Sony and legally owned game media. Do not reuse
+a PSN password for RPCN.
 
-All 3rdparty submodules are used at the commits recorded in this repository's
-gitlinks (`.gitmodules` + `tools/deps/manifests/deps.json`). Two configure-time
-downloads remain, both pinned:
+## Build
 
-- FFmpeg 8.1.1 is built once from the official source tarball by
-  `android/build-ffmpeg.sh` (SHA512 pinned there; cache under `build-ffmpeg/`).
-- Abseil is fetched by protobuf's wrapper at commit
-  `76bb24329e8bf5f39704eb10d21b9a80befa7c81` (20250512.1); pass
-  `-DFETCHCONTENT_SOURCE_DIR_ABSL=<checkout>` for an offline configure.
+Toolchain pins:
 
-ZeroFG is off by default, so no ZeroFG fetch runs. Remote play is also off by
-default (`ARMSX3_ENABLE_REMOTE_PLAY=OFF`, which defines
-`ARMSX3_NO_REMOTE_PLAY` for both the core and the app glue).
+- **NDK 29.0.14206865** (clang 21). Do not lower to NDK 27 or 28: their clang
+  versions reject upstream `[[noreturn]]` exception helpers under `-Werror`.
+- **CMake 3.30.5** from the Android SDK and Ninja.
+- **JDK 17 or newer**, Gradle 9.9.4 / AGP 9.5.3, Android platform 36 and
+  build-tools 36.0.0.
+- The core uses **ANDROID_API=33** (`android-33`), matching the app's
+  `minSdk` 33. `ANDROID_ABI` is `arm64-v8a`.
 
-Build the core. This is the long part and produces an unstripped library of
-around 1.3 GB:
+Initialize the exact submodule commits and the pinned non-submodule
+librashader checkout using `tools/deps/manifests/fetch-required.sh`. Pins,
+license evidence and verification live in `tools/deps/manifests/` and
+`tools/deps/audit/`.
 
-    export ANDROID_HOME=$HOME/Android/Sdk   # or $HOME/Library/Android/sdk on macOS
+    export ANDROID_HOME=$HOME/Android/Sdk
     bash android/configure.sh
-    PATH="$ANDROID_HOME/cmake/3.30.5/bin:$PATH" \
-      ninja -C build-android android/libarmsx3-core.so
+    cmake --build build-android --target armsx3-core -j4
 
-Strip it and put it where the app expects it:
+Two configure-time inputs remain pinned: FFmpeg 8.1.1 is built once from its
+official source tarball by `android/build-ffmpeg.sh`, and Abseil is fetched by
+protobuf at commit `76bb24329e8bf5f39704eb10d21b9a80befa7c81`. Pass
+`-DFETCHCONTENT_SOURCE_DIR_ABSL=<checkout>` for an offline configure.
 
-    llvm-strip --strip-unneeded build-android/android/libarmsx3-core.so
+Stage and package the APK:
+
+    "$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" \
+      --strip-unneeded build-android/android/libarmsx3-core.so
     cp build-android/android/libarmsx3-core.so \
-       android/armsx3-ui/app/src/main/jniLibs/arm64-v8a/
+      android/armsx3-ui/app/src/main/jniLibs/arm64-v8a/
+    (cd android/armsx3-ui && ./gradlew :app:assembleRelease)
 
-Then build the app:
+The APK is written under `android/armsx3-ui/app/build/outputs/apk/release/`.
+A missing core is reported as an actionable error, never as successful boot.
 
-    cd android/armsx3-ui
-    export JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
-    ./gradlew :app:assembleRelease
+## Verification
 
-The apk lands in app/build/outputs/apk/release/.
+Run narrow checks after integration:
 
-Note that the core library has to be rebuilt and copied again whenever anything
-under rpcs3/ or android/src/ changes. Gradle does not build it for you.
+    python3 -m unittest discover -s tools/gate -p 'test_*.py'
+    python3 -m unittest discover -s scripts/release -p 'test_*.py'
+    python3 -m unittest discover -s fixtures -p 'test_*.py'
+    python3 tools/netlab/runner/run_netlab.py
+    bash tests/arm64/integration/run_all.sh
+    python3 tools/audit/scan_forbidden.py --root . --json
 
-The Discord Social SDK is proprietary and is not redistributed here. Get it from
-Discord's developer portal and drop it in app/libs/ and
-app/src/main/cpp/discord_sdk/ if you want that feature. The build skips it
-otherwise.
+The release guard must refuse while any required rung is open. Passing unit
+tests, installing an APK, reaching a menu, or signing in does not establish
+multiplayer playability.
 
-Running it needs PS3 firmware, which is not included.
+## Legal
 
-Legal
------
+PS3APK is not affiliated with, endorsed by or sponsored by Sony Interactive
+Entertainment. PlayStation, PS3 and XMB are trademarks of Sony Interactive
+Entertainment Inc. Call of Duty and related names are trademarks of their
+owners.
 
-ARMSX3 includes no PS3 firmware, games or other files of Sony's. Install your own
-copy of the PS3 firmware and play games you own.
-
-Installing the firmware decrypts Sony's official update and unpacks the console's
-internal flash (dev_flash) into ARMSX3's data folder, as RPCS3 does on every platform.
-Boot XMB runs the PS3's own system software from there. XMB Mode runs none of Sony's
-code: it is ARMSX3's own interface, which reads the PS3's words, icons, fonts, startup
-sound and the settings behind its wave from that firmware install. None of those
-files ship with ARMSX3.
-
-ARMSX3 is not affiliated with, endorsed by or sponsored by Sony Interactive
-Entertainment. PlayStation, PS3 and XMB (XrossMediaBar) are trademarks or registered
-trademarks of Sony Interactive Entertainment Inc., used here only to say what ARMSX3
-is compatible with.
-
- License
--------
-
-GPL-2.0-only, the same as RPCS3. See LICENSE. Some files may be licensed
-differently, check the file headers.
-
-Based on RPCS3, https://github.com/RPCS3/rpcs3
-
-Corresponding source: this repository at the release commit together with the
-pinned dependency commits and licences listed in
-`tools/deps/manifests/deps.json` and `tools/deps/manifests/LICENSES.md`.
-
-Check out our [Google Play release](https://play.google.com/store/apps/details?id=com.armsx3.play&hl=en_US)
+The combined work is GPL-2.0-only. Required third-party license texts and
+source offers are tracked by `tools/deps/audit/NOTICE_INPUTS.md` and the
+packaged `assets/licenses/` files. wolfSSL is documented under its bundled
+GPLv3 license with the listed RPCS3 exception permitting GPLv2 election;
+coverage for this derivative and other third-party license interactions
+remain subject to final legal review before any public release.

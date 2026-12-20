@@ -5,7 +5,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
-#include <regex>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -245,38 +244,50 @@ namespace np::dnshook_protocol
 		return query;
 	}
 
-	// Preserves the dnshook swap-list semantics: dots are escaped, '*' matches any run of characters, case-insensitive.
-	inline bool matches_swap_pattern(std::string_view hostname, std::string_view pattern)
+	// Preserves the dnshook swap-list semantics: dots and all non-'*' bytes are
+	// literal, '*' matches any run (including empty), and ASCII case is ignored.
+	// This avoids std::regex because RPCS3 builds with exceptions disabled.
+	inline bool matches_swap_pattern(std::string_view hostname, std::string_view pattern) noexcept
 	{
-		std::string regex_source;
-		regex_source.reserve(pattern.size() + 4);
-
-		for (const char c : pattern)
+		auto lower = [](char c) noexcept
 		{
-			if (c == '.')
+			return c >= 'A' && c <= 'Z' ? static_cast<char>(c + ('a' - 'A')) : c;
+		};
+
+		std::size_t host_pos = 0;
+		std::size_t pattern_pos = 0;
+		std::size_t star_pos = std::string_view::npos;
+		std::size_t star_match = 0;
+
+		while (host_pos < hostname.size())
+		{
+			if (pattern_pos < pattern.size() && pattern[pattern_pos] == '*')
 			{
-				regex_source += "\\.";
+				star_pos = pattern_pos++;
+				star_match = host_pos;
 			}
-			else if (c == '*')
+			else if (pattern_pos < pattern.size() && lower(hostname[host_pos]) == lower(pattern[pattern_pos]))
 			{
-				regex_source += ".*";
+				++host_pos;
+				++pattern_pos;
+			}
+			else if (star_pos != std::string_view::npos)
+			{
+				pattern_pos = star_pos + 1;
+				host_pos = ++star_match;
 			}
 			else
 			{
-				regex_source.push_back(c);
+				return false;
 			}
 		}
 
-		try
+		while (pattern_pos < pattern.size() && pattern[pattern_pos] == '*')
 		{
-			const std::regex regex_pattern(regex_source, std::regex_constants::icase);
-			const std::string host(hostname);
-			return std::regex_match(host, regex_pattern);
+			++pattern_pos;
 		}
-		catch (const std::regex_error&)
-		{
-			return false;
-		}
+
+		return pattern_pos == pattern.size();
 	}
 
 	inline std::optional<swap_match> find_swap_ip(std::string_view hostname, const std::vector<swap_entry>& swaps)

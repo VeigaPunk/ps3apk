@@ -1754,42 +1754,18 @@ def build_invariants(repo, cfg, eff, sm, matrix, remote_play):
             pin_problems.append(f"README does not mention ANDROID_API={api}")
         else:
             m_gradle = repo.first("android/armsx3-ui/app/build.gradle.kts",
-                                  r'minSdk\s*=\s*.*\?:\s*([0-9]+)')
+                                  r'minSdk\s*=\s*([0-9]+)')
             readme_ev.append(m_gradle)
             if m_gradle:
-                m = re.search(r'\?:\s*([0-9]+)', m_gradle["text"])
+                m = re.search(r'minSdk\s*=\s*([0-9]+)', m_gradle["text"])
                 if m and m.group(1) != str(api):
                     pin_problems.append(
-                        f"gradle default minSdk {m.group(1)} != configure ANDROID_API {api}")
+                        f"gradle minSdk {m.group(1)} != configure ANDROID_API {api}")
             else:
-                pin_problems.append("cannot find minSdk default in app/build.gradle.kts")
+                pin_problems.append("cannot find minSdk in app/build.gradle.kts")
     else:
         pin_problems.append("configure.sh has no ANDROID_API pin")
 
-    bv_ev = []
-    bv_text = repo.text("android/build-variants.sh") or ""
-    for name, spec in re.findall(r'VARIANT_([A-Za-z0-9_]+)="([^"]+)"', bv_text):
-        parts = spec.split(":")
-        vndk = parts[0]
-        vapi = parts[1] if len(parts) > 1 else ""
-        ev = repo.first("android/build-variants.sh",
-                        r'VARIANT_' + re.escape(name) + r'\s*=')
-        bv_ev.append(ev)
-        if ndk and vndk != str(ndk):
-            pin_problems.append(f"build-variants VARIANT_{name} NDK {vndk} != {ndk}")
-        readme_text = repo.text("README.md") or ""
-        if vapi and f"API {vapi}" not in readme_text:
-            pin_problems.append(f"build-variants VARIANT_{name} API {vapi} not stated in README")
-    m_bv_cmake = re.search(r':\s*"\$\{CMAKE_VERSION:=([^}]+)\}"', bv_text)
-    if m_bv_cmake:
-        ev = repo.first("android/build-variants.sh", r'CMAKE_VERSION:=')
-        bv_ev.append(ev)
-        if cmake_v and m_bv_cmake.group(1) != str(cmake_v):
-            pin_problems.append(
-                f"build-variants CMAKE_VERSION {m_bv_cmake.group(1)} != configure {cmake_v}")
-    else:
-        pin_problems.append("build-variants.sh has no CMAKE_VERSION pin")
-    readme_ev.extend(bv_ev)
     add("INV-README-PINS", "README and configure.sh NDK/CMake/API pins agree (face value)",
         not pin_problems,
         "NDK={} CMake={} ANDROID_API={}; problems: {}".format(
@@ -2818,12 +2794,20 @@ def build_report(root, shell_root=None):
                 "detail": "{} (matrix state={}; {})".format(
                     e["required_submodule"], e["state"], e.get("notes", "")[:160]),
             })
-    if json_cmp.get("gen_script_missing_sources") or any(
-            not v for v in json_cmp.get("basis_files", {}).values()):
+    # The minimal shell removed the legacy generated JSON in favour of the
+    # verified THIRD_PARTY_NOTICES pipeline. Only apply the legacy manifest
+    # completeness check when that manifest is actually present.
+    legacy_basis = {
+        k: v for k, v in json_cmp.get("basis_files", {}).items()
+        if k != "3rdparty/BUILD"
+    }
+    if json_cmp.get("json_exists") and (
+            json_cmp.get("gen_script_missing_sources")
+            or any(not v for v in legacy_basis.values())):
         blocked.append({
             "kind": "license_manifest",
             "detail": "license manifest paths missing or absent",
-            "basis_files": json_cmp.get("basis_files"),
+            "basis_files": legacy_basis,
             "gen_script_missing_sources": json_cmp.get("gen_script_missing_sources", []),
         })
     if not any(v.get("exists") for v in so_artifacts.values()):
@@ -3012,7 +2996,7 @@ def render_summary(report):
             ", ".join(sh["present_core_notice_entries"]) or "none"))
         out.append("missing core entries ({}): {}".format(
             len(sh["missing_core_notice_entries"]),
-            ", ".join(sh["missing_core_notice_entries"])))
+            ", ".join(sh["missing_core_notice_entries"]) or "none"))
     out.append("")
     cl = report["closure"]
     out.append("Closure: must_keep={} closed_or_removable={} uninitialized_submodules={}".format(

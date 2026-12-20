@@ -182,3 +182,7 @@ ios/tests/__pycache__/
 
 # claude
 CLAUDE.md
+
+# Python test caches
+**/__pycache__/
+*.pyc

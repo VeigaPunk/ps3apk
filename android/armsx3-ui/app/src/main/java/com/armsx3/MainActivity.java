@@ -176,11 +176,14 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false);
         }
-        hideSystemBars();
+        // Insets control requires an installed DecorView. setupWindow runs before
+        // buildUi()/setContentView(), so first application is onResume/focus below.
     }
 
     private void hideSystemBars() {
         Window window = getWindow();
+        // Force decor installation before querying its insets controller.
+        window.getDecorView();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             WindowInsetsController controller = window.getInsetsController();
             if (controller != null) {
