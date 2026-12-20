@@ -85,6 +85,20 @@ public final class NativeBridge {
     public static native void rpcnResetHosts();
     public static native void rpcnSetIpv6(boolean enabled);
 
+    public static native String rpcnAddFriend(String npid);
+    public static native String rpcnRemoveFriend(String npid);
+    public static native String rpcnGetFriends();
+    public static native String rpcnGetInvites();
+    public static native String rpcnAcceptInvite(long id);
+    public static native String rpcnDeclineInvite(long id);
+    public static native String rpcnFriendsSession(boolean open);
+    public static native String rpcnCreateAccount(String npid, String password,
+            String onlineName, String email);
+    public static native String rpcnDeleteTrophies();
+    public static native String rpcnResendToken(String npid, String password);
+    public static native String rpcnSendResetToken(String npid, String email);
+    public static native String rpcnResetPassword(String npid, String token, String password);
+
     public static native String settingsGet(String path);
     public static native boolean settingsSet(String path, String value);
 }

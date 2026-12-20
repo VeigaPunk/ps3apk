@@ -1,6 +1,7 @@
 package com.armsx3;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ContentResolver;
 import android.content.Intent;
@@ -93,6 +94,18 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
     private EditText rpcnPassword;
     private EditText rpcnToken;
     private CheckBox rpcnIpv6;
+    private CheckBox rpcnFriendsSessionToggle;
+    private boolean syncingRpcnSessionToggle;
+    private volatile boolean rpcnSessionHeld;
+    private TextView rpcnSocialStatusView;
+    private TextView rpcnFriendsView;
+    private LinearLayout rpcnInvitesContainer;
+    private EditText rpcnFriendNpid;
+    private EditText rpcnAccountNpid;
+    private EditText rpcnAccountPassword;
+    private EditText rpcnAccountOnlineName;
+    private EditText rpcnAccountEmail;
+    private EditText rpcnResetToken;
     private EditText netDns;
     private EditText netSwap;
     private CheckBox netEnabled;
@@ -322,6 +335,19 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             dualSenseUsb = null;
         }
         if (touchOverlay != null) touchOverlay.clearPointers();
+        if (rpcnSessionHeld && jniLoaded && worker != null) {
+            try {
+                worker.execute(() -> {
+                    try {
+                        NativeBridge.rpcnFriendsSession(false);
+                    } catch (Throwable t) {
+                        Log.w(TAG, "RPCN friends session close failed: " + t);
+                    }
+                });
+            } catch (Throwable ignored) {
+            }
+            rpcnSessionHeld = false;
+        }
         if (worker != null) {
             if (isFinishing() && jniLoaded) {
                 try {
@@ -587,6 +613,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             updateStatusUi(state, title, compileState);
         });
         refreshRpcnFromCore(true);
+        refreshRpcnSocial();
         refreshNetworkFromCore();
     }
 
@@ -656,6 +683,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         errorBanner.setVisibility(View.VISIBLE);
         updateResumeButton();
         if (rpcnStatusView != null) rpcnStatusView.setText("RPCN unavailable: core not loaded.");
+        if (rpcnSocialStatusView != null) rpcnSocialStatusView.setText("RPCN unavailable: core not loaded.");
         if (hostsContainer != null) hostsContainer.removeAllViews();
         setMessage("Core not loaded. The UI stays usable for diagnostics; see the error above for the expected native library path.");
     }
@@ -1081,6 +1109,76 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
                 new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT));
         add(content, addRow, 6);
+
+        add(content, section("RPCN Social"), 18);
+        add(content, label(
+                "Friends and invites use a running game's RPCN session or the keepalive "
+                        + "session below; account recovery uses the saved RPCN server. "
+                        + "Passwords and tokens are cleared after use.",
+                12, Color.LTGRAY, false), 2);
+        rpcnFriendsSessionToggle = new CheckBox(this);
+        rpcnFriendsSessionToggle.setText("Keep RPCN session open for friends list (outside a game)");
+        rpcnFriendsSessionToggle.setTextColor(Color.WHITE);
+        rpcnFriendsSessionToggle.setChecked(false);
+        rpcnFriendsSessionToggle.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            if (syncingRpcnSessionToggle) return;
+            onRpcnFriendsSessionToggled(isChecked);
+        });
+        add(content, rpcnFriendsSessionToggle, 4);
+        add(content, button("Refresh friends & invites", v -> onRefreshRpcnSocialClicked()), 6);
+        rpcnFriendsView = label("Friends: (not loaded)", 12, Color.WHITE, false);
+        rpcnFriendsView.setTextIsSelectable(true);
+        add(content, rpcnFriendsView, 6);
+        rpcnInvitesContainer = new LinearLayout(this);
+        rpcnInvitesContainer.setOrientation(LinearLayout.VERTICAL);
+        add(rpcnInvitesContainer, label("Invites: (not loaded)", 12, Color.LTGRAY, false), 2);
+        add(content, rpcnInvitesContainer, 4);
+
+        LinearLayout friendRow = new LinearLayout(this);
+        friendRow.setOrientation(LinearLayout.HORIZONTAL);
+        rpcnFriendNpid = edit("Friend NPID", InputType.TYPE_CLASS_TEXT);
+        friendRow.addView(rpcnFriendNpid,
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        friendRow.addView(button("Add friend", v -> onRpcnFriendClicked(true)),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
+        friendRow.addView(button("Remove friend", v -> onRpcnFriendClicked(false)),
+                new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT));
+        add(content, friendRow, 6);
+
+        add(content, label("Account recovery", 13, Color.WHITE, true), 10);
+        rpcnAccountNpid = edit("Account NPID", InputType.TYPE_CLASS_TEXT);
+        add(content, rpcnAccountNpid, 4);
+        rpcnAccountPassword = edit("Account password (cleared after use)",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        add(content, rpcnAccountPassword, 4);
+        rpcnAccountOnlineName = edit("Online name", InputType.TYPE_CLASS_TEXT);
+        add(content, rpcnAccountOnlineName, 4);
+        rpcnAccountEmail = edit("Email",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
+        add(content, rpcnAccountEmail, 4);
+        rpcnResetToken = edit("Email token (cleared after use)",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        add(content, rpcnResetToken, 4);
+        LinearLayout accountRowA = new LinearLayout(this);
+        accountRowA.setOrientation(LinearLayout.HORIZONTAL);
+        accountRowA.addView(button("Create account", v -> onRpcnCreateAccountClicked()),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        accountRowA.addView(button("Resend token", v -> onRpcnResendTokenClicked()),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        add(content, accountRowA, 6);
+        LinearLayout accountRowB = new LinearLayout(this);
+        accountRowB.setOrientation(LinearLayout.HORIZONTAL);
+        accountRowB.addView(button("Send reset token", v -> onRpcnSendResetTokenClicked()),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        accountRowB.addView(button("Reset password", v -> onRpcnResetPasswordClicked()),
+                new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        add(content, accountRowB, 6);
+
+        add(content, button("Delete synced trophies", v -> onRpcnDeleteTrophiesClicked()), 10);
+        rpcnSocialStatusView = label("", 12, Color.rgb(140, 220, 255), false);
+        add(content, rpcnSocialStatusView, 6);
 
         add(content, section("Network"), 18);
         add(content, label(
@@ -2044,5 +2142,430 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             final boolean okF = ok;
             postUi(() -> setRpcnStatusText(okF ? "Saved hosts reset." : "Reset saved hosts failed."));
         });
+    }
+
+    private void setRpcnSocialStatusText(String text) {
+        if (rpcnSocialStatusView != null) rpcnSocialStatusView.setText(text != null ? text : "");
+    }
+
+    private void onRpcnFriendsSessionToggled(final boolean checked) {
+        if (!coreReady()) {
+            syncingRpcnSessionToggle = true;
+            if (rpcnFriendsSessionToggle != null) rpcnFriendsSessionToggle.setChecked(false);
+            syncingRpcnSessionToggle = false;
+            setRpcnSocialStatusText("RPCN unavailable: core not loaded.");
+            return;
+        }
+        rpcnSessionHeld = checked;
+        setRpcnSocialStatusText(checked
+                ? "Opening RPCN friends session…" : "Closing RPCN friends session…");
+        workerExecute(() -> {
+            String result;
+            try {
+                result = safe(NativeBridge.rpcnFriendsSession(checked));
+            } catch (Throwable t) {
+                result = String.valueOf(t);
+            }
+            boolean ok = result.isEmpty();
+            emitNetEvent(checked ? "rpcn_friends_session_open" : "rpcn_friends_session_close",
+                    "", ok, false, false, false);
+            if (ok) {
+                refreshRpcnSocial(checked
+                        ? "RPCN friends session open; friends list refreshed."
+                        : "RPCN friends session closed.");
+            } else {
+                final String msg = result;
+                postUi(() -> setRpcnSocialStatusText((checked ? "Open" : "Close")
+                        + " friends session failed: " + msg));
+            }
+        });
+    }
+
+    private void onRefreshRpcnSocialClicked() {
+        if (!coreReady()) {
+            setRpcnSocialStatusText("RPCN unavailable: core not loaded.");
+            return;
+        }
+        setRpcnSocialStatusText("Refreshing friends and invites…");
+        refreshRpcnSocial();
+    }
+
+    private void refreshRpcnSocial() {
+        refreshRpcnSocial("Friends and invites refreshed.");
+    }
+
+    private void refreshRpcnSocial(final String successText) {
+        if (!coreReady()) {
+            postUi(() -> {
+                setRpcnSocialStatusText("RPCN unavailable: core not loaded.");
+                applyRpcnFriends("");
+                applyRpcnInvites("");
+            });
+            return;
+        }
+        workerExecute(() -> {
+            String friendsJson = "";
+            String invitesJson = "";
+            String error = "";
+            try {
+                friendsJson = safe(NativeBridge.rpcnGetFriends());
+                invitesJson = safe(NativeBridge.rpcnGetInvites());
+            } catch (Throwable t) {
+                error = String.valueOf(t);
+            }
+            final String friends = friendsJson;
+            final String invites = invitesJson;
+            final String err = error;
+            postUi(() -> {
+                applyRpcnFriends(friends);
+                applyRpcnInvites(invites);
+                if (!err.isEmpty()) {
+                    setRpcnSocialStatusText("RPCN social refresh failed: " + err);
+                } else if (friends.isEmpty() || invites.isEmpty()) {
+                    setRpcnSocialStatusText("RPCN social API is unavailable in this core.");
+                } else if (successText != null) {
+                    setRpcnSocialStatusText(successText);
+                } else {
+                    setRpcnSocialStatusText("Friends and invites refreshed.");
+                }
+            });
+        });
+    }
+
+    private static String joinRpcnNpids(JSONArray arr) {
+        if (arr == null || arr.length() == 0) return "(none)";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < arr.length(); i++) {
+            String npid = arr.optString(i, "");
+            if (npid.isEmpty()) continue;
+            if (sb.length() > 0) sb.append(", ");
+            sb.append(npid);
+        }
+        return sb.length() == 0 ? "(none)" : sb.toString();
+    }
+
+    private void applyRpcnFriends(String json) {
+        if (rpcnFriendsView == null) return;
+        if (json == null || json.isEmpty()) {
+            rpcnFriendsView.setText("Friends: (unavailable)");
+            return;
+        }
+        JSONObject obj;
+        try {
+            obj = new JSONObject(json);
+        } catch (Throwable t) {
+            rpcnFriendsView.setText("Friends: invalid JSON from core");
+            return;
+        }
+        boolean signedIn = obj.optBoolean("signedIn", false);
+        StringBuilder sb = new StringBuilder();
+        sb.append("RPCN session: ").append(signedIn ? "signed in" : "not signed in");
+        if (rpcnFriendsSessionToggle != null && rpcnFriendsSessionToggle.isChecked()) {
+            sb.append(" (keepalive requested)");
+        }
+        sb.append("\nFriends:");
+        JSONArray friends = obj.optJSONArray("friends");
+        int shown = 0;
+        if (friends != null) {
+            for (int i = 0; i < friends.length(); i++) {
+                JSONObject f = friends.optJSONObject(i);
+                if (f == null) continue;
+                StringBuilder line = new StringBuilder();
+                line.append("• ").append(f.optString("npid", ""))
+                        .append(" — ").append(f.optBoolean("online", false) ? "online" : "offline");
+                String title = f.optString("title", "");
+                if (!title.isEmpty()) line.append(" · ").append(title);
+                String status = f.optString("status", "");
+                if (!status.isEmpty()) line.append(" · ").append(status);
+                String comment = f.optString("comment", "");
+                if (!comment.isEmpty()) line.append(" · ").append(comment);
+                sb.append('\n').append(line);
+                shown++;
+            }
+        }
+        if (shown == 0) sb.append("\n  (none)");
+        sb.append("\nFriend requests received: ").append(joinRpcnNpids(obj.optJSONArray("received")));
+        sb.append("\nFriend requests sent: ").append(joinRpcnNpids(obj.optJSONArray("sent")));
+        rpcnFriendsView.setText(sb.toString());
+    }
+
+    private void applyRpcnInvites(String json) {
+        if (rpcnInvitesContainer == null) return;
+        rpcnInvitesContainer.removeAllViews();
+        if (json == null || json.isEmpty()) {
+            add(rpcnInvitesContainer, label("Invites: (unavailable)", 12, Color.LTGRAY, false), 2);
+            return;
+        }
+        JSONArray invites;
+        try {
+            invites = new JSONArray(json);
+        } catch (Throwable t) {
+            add(rpcnInvitesContainer, label("Invites: invalid JSON from core", 12, Color.LTGRAY, false), 2);
+            return;
+        }
+        if (invites.length() == 0) {
+            add(rpcnInvitesContainer, label(
+                    "Invites: (none). Invites appear here while a supported game is running online.",
+                    12, Color.LTGRAY, false), 2);
+            return;
+        }
+        add(rpcnInvitesContainer, label("Invites:", 12, Color.WHITE, true), 2);
+        for (int i = 0; i < invites.length(); i++) {
+            JSONObject inv = invites.optJSONObject(i);
+            if (inv == null) continue;
+            final long inviteId = inv.optLong("id", -1L);
+            if (inviteId < 0) continue;
+            String from = inv.optString("from", "");
+            String subject = inv.optString("subject", "");
+            String body = inv.optString("body", "");
+            String text = from + " — " + subject + (body.isEmpty() ? "" : ": " + body);
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.addView(label(text, 12, Color.WHITE, false),
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            row.addView(button("Accept", v -> onRpcnInviteClicked(inviteId, true)),
+                    new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT));
+            row.addView(button("Decline", v -> onRpcnInviteClicked(inviteId, false)),
+                    new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT));
+            add(rpcnInvitesContainer, row, 2);
+        }
+    }
+
+    private void onRpcnInviteClicked(final long id, final boolean accept) {
+        if (!coreReady()) {
+            setRpcnSocialStatusText("RPCN unavailable: core not loaded.");
+            return;
+        }
+        setRpcnSocialStatusText(accept ? "Accepting invite…" : "Declining invite…");
+        workerExecute(() -> {
+            String result;
+            try {
+                result = safe(accept ? NativeBridge.rpcnAcceptInvite(id)
+                        : NativeBridge.rpcnDeclineInvite(id));
+            } catch (Throwable t) {
+                result = String.valueOf(t);
+            }
+            boolean ok = result.isEmpty();
+            emitNetEvent(accept ? "rpcn_accept_invite" : "rpcn_decline_invite",
+                    "", ok, false, false, false);
+            if (ok) {
+                refreshRpcnSocial(accept ? "Invite accepted; the game was notified." : "Invite declined.");
+            } else {
+                final String msg = result;
+                postUi(() -> setRpcnSocialStatusText("Invite failed: " + msg));
+            }
+        });
+    }
+
+    private void onRpcnFriendClicked(final boolean add) {
+        if (!coreReady()) {
+            setRpcnSocialStatusText("RPCN unavailable: core not loaded.");
+            return;
+        }
+        final String npid = rpcnFriendNpid.getText().toString().trim();
+        if (npid.isEmpty()) {
+            setRpcnSocialStatusText("Enter a friend NPID first.");
+            return;
+        }
+        rpcnFriendNpid.setText("");
+        setRpcnSocialStatusText(add ? "Adding friend…" : "Removing friend…");
+        workerExecute(() -> {
+            String result;
+            try {
+                result = safe(add ? NativeBridge.rpcnAddFriend(npid)
+                        : NativeBridge.rpcnRemoveFriend(npid));
+            } catch (Throwable t) {
+                result = String.valueOf(t);
+            }
+            boolean ok = result.isEmpty();
+            emitNetEvent(add ? "rpcn_add_friend" : "rpcn_remove_friend", "", ok, false, false, false);
+            if (ok) {
+                refreshRpcnSocial((add ? "Friend added (request sent): " : "Removed friend: ") + npid);
+            } else {
+                final String msg = result;
+                postUi(() -> setRpcnSocialStatusText((add ? "Add friend failed: " : "Remove friend failed: ")
+                        + msg));
+            }
+        });
+    }
+
+    private void onRpcnCreateAccountClicked() {
+        if (!coreReady()) {
+            setRpcnSocialStatusText("RPCN unavailable: core not loaded.");
+            return;
+        }
+        final String npid = rpcnAccountNpid.getText().toString().trim();
+        final String password = rpcnAccountPassword.getText().toString();
+        final String onlineName = rpcnAccountOnlineName.getText().toString().trim();
+        final String email = rpcnAccountEmail.getText().toString().trim();
+        if (npid.isEmpty()) {
+            setRpcnSocialStatusText("Enter an account NPID first.");
+            return;
+        }
+        if (password.isEmpty()) {
+            setRpcnSocialStatusText("Enter a password for the new account.");
+            return;
+        }
+        if (onlineName.isEmpty()) {
+            setRpcnSocialStatusText("Enter an online name first.");
+            return;
+        }
+        if (email.isEmpty()) {
+            setRpcnSocialStatusText("Enter an email address first.");
+            return;
+        }
+        rpcnAccountPassword.setText("");
+        setRpcnSocialStatusText("Creating account…");
+        workerExecute(() -> {
+            String result;
+            try {
+                result = safe(NativeBridge.rpcnCreateAccount(npid, password, onlineName, email));
+            } catch (Throwable t) {
+                result = String.valueOf(t);
+            }
+            boolean ok = result.isEmpty();
+            emitNetEvent("rpcn_create_account", "", ok, false, true, false);
+            if (ok) refreshRpcnFromCore(false);
+            final String msg = result;
+            postUi(() -> setRpcnSocialStatusText(ok
+                    ? "Account created. Check your email for the activation code, then enter it as the token in the RPCN section and sign in."
+                    : "Create account failed: " + msg));
+        });
+    }
+
+    private void onRpcnResendTokenClicked() {
+        if (!coreReady()) {
+            setRpcnSocialStatusText("RPCN unavailable: core not loaded.");
+            return;
+        }
+        final String npid = rpcnAccountNpid.getText().toString().trim();
+        final String password = rpcnAccountPassword.getText().toString();
+        if (npid.isEmpty()) {
+            setRpcnSocialStatusText("Enter an account NPID first.");
+            return;
+        }
+        if (password.isEmpty()) {
+            setRpcnSocialStatusText("Enter the account password first.");
+            return;
+        }
+        rpcnAccountPassword.setText("");
+        setRpcnSocialStatusText("Resending activation token…");
+        workerExecute(() -> {
+            String result;
+            try {
+                result = safe(NativeBridge.rpcnResendToken(npid, password));
+            } catch (Throwable t) {
+                result = String.valueOf(t);
+            }
+            boolean ok = result.isEmpty();
+            emitNetEvent("rpcn_resend_token", "", ok, false, true, false);
+            final String msg = result;
+            postUi(() -> setRpcnSocialStatusText(ok
+                    ? "Activation code resent. Check your email."
+                    : "Resend token failed: " + msg));
+        });
+    }
+
+    private void onRpcnSendResetTokenClicked() {
+        if (!coreReady()) {
+            setRpcnSocialStatusText("RPCN unavailable: core not loaded.");
+            return;
+        }
+        final String npid = rpcnAccountNpid.getText().toString().trim();
+        final String email = rpcnAccountEmail.getText().toString().trim();
+        if (npid.isEmpty()) {
+            setRpcnSocialStatusText("Enter an account NPID first.");
+            return;
+        }
+        if (email.isEmpty()) {
+            setRpcnSocialStatusText("Enter an email address first.");
+            return;
+        }
+        setRpcnSocialStatusText("Sending reset token…");
+        workerExecute(() -> {
+            String result;
+            try {
+                result = safe(NativeBridge.rpcnSendResetToken(npid, email));
+            } catch (Throwable t) {
+                result = String.valueOf(t);
+            }
+            boolean ok = result.isEmpty();
+            emitNetEvent("rpcn_send_reset_token", "", ok, false, false, false);
+            final String msg = result;
+            postUi(() -> setRpcnSocialStatusText(ok
+                    ? "Reset code sent. Check your email for the token."
+                    : "Send reset token failed: " + msg));
+        });
+    }
+
+    private void onRpcnResetPasswordClicked() {
+        if (!coreReady()) {
+            setRpcnSocialStatusText("RPCN unavailable: core not loaded.");
+            return;
+        }
+        final String npid = rpcnAccountNpid.getText().toString().trim();
+        final String token = rpcnResetToken.getText().toString().trim();
+        final String password = rpcnAccountPassword.getText().toString();
+        if (npid.isEmpty()) {
+            setRpcnSocialStatusText("Enter an account NPID first.");
+            return;
+        }
+        if (token.isEmpty()) {
+            setRpcnSocialStatusText("Enter the reset token from your email first.");
+            return;
+        }
+        if (password.isEmpty()) {
+            setRpcnSocialStatusText("Enter a new password first.");
+            return;
+        }
+        rpcnAccountPassword.setText("");
+        rpcnResetToken.setText("");
+        setRpcnSocialStatusText("Resetting password…");
+        workerExecute(() -> {
+            String result;
+            try {
+                result = safe(NativeBridge.rpcnResetPassword(npid, token, password));
+            } catch (Throwable t) {
+                result = String.valueOf(t);
+            }
+            boolean ok = result.isEmpty();
+            emitNetEvent("rpcn_reset_password", "", ok, false, true, true);
+            if (ok) refreshRpcnFromCore(false);
+            final String msg = result;
+            postUi(() -> setRpcnSocialStatusText(ok
+                    ? "Password reset. The new password was saved for RPCN sign-in."
+                    : "Reset password failed: " + msg));
+        });
+    }
+
+    private void onRpcnDeleteTrophiesClicked() {
+        if (!coreReady()) {
+            setRpcnSocialStatusText("RPCN unavailable: core not loaded.");
+            return;
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("Delete synced RPCN trophies?")
+                .setMessage("This removes every trophy synced to RPCN for this account. It cannot be undone.")
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Delete", (dialog, which) -> {
+                    setRpcnSocialStatusText("Deleting synced trophies…");
+                    workerExecute(() -> {
+                        String result;
+                        try {
+                            result = safe(NativeBridge.rpcnDeleteTrophies());
+                        } catch (Throwable t) {
+                            result = String.valueOf(t);
+                        }
+                        boolean ok = result.isEmpty();
+                        emitNetEvent("rpcn_delete_trophies", "", ok, false, false, false);
+                        final String msg = result;
+                        postUi(() -> setRpcnSocialStatusText(ok
+                                ? "Synced trophies deleted."
+                                : "Delete trophies failed: " + msg));
+                    });
+                })
+                .show();
     }
 }

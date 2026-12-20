@@ -83,6 +83,27 @@ struct CoreApi {
   void (*setPadSensor)(int port, int x, int y, int z, int g) = nullptr;
   jstring (*probePkgInfo)(JNIEnv *env, jint fd) = nullptr;
   void (*logAndroid)(const char *message) = nullptr;
+
+  // RPCN social/account exports (optional so older cores still open).
+  const char *(*rpcnAddFriend)(std::string_view npid) = nullptr;
+  const char *(*rpcnRemoveFriend)(std::string_view npid) = nullptr;
+  const char *(*rpcnGetFriends)() = nullptr;
+  const char *(*rpcnGetInvites)() = nullptr;
+  const char *(*rpcnAcceptInvite)(u64 id) = nullptr;
+  const char *(*rpcnDeclineInvite)(u64 id) = nullptr;
+  const char *(*rpcnFriendsSession)(bool open) = nullptr;
+  const char *(*rpcnCreateAccount)(std::string_view npid,
+                                   std::string_view password,
+                                   std::string_view onlineName,
+                                   std::string_view email) = nullptr;
+  const char *(*rpcnDeleteTrophies)() = nullptr;
+  const char *(*rpcnResendToken)(std::string_view npid,
+                                 std::string_view password) = nullptr;
+  const char *(*rpcnSendResetToken)(std::string_view npid,
+                                    std::string_view email) = nullptr;
+  const char *(*rpcnResetPassword)(std::string_view npid,
+                                   std::string_view token,
+                                   std::string_view password) = nullptr;
 };
 
 std::mutex g_mutex;
@@ -241,6 +262,18 @@ Java_com_armsx3_NativeBridge_openCore(JNIEnv *env, jclass, jstring path) {
   ARMSX3_RESOLVE_OPTIONAL(setPadSensor, "_armsx3_setPadSensor");
   ARMSX3_RESOLVE_OPTIONAL(probePkgInfo, "_armsx3_probePkgInfo");
   ARMSX3_RESOLVE_OPTIONAL(logAndroid, "_armsx3_logAndroid");
+  ARMSX3_RESOLVE_OPTIONAL(rpcnAddFriend, "_armsx3_rpcnAddFriend");
+  ARMSX3_RESOLVE_OPTIONAL(rpcnRemoveFriend, "_armsx3_rpcnRemoveFriend");
+  ARMSX3_RESOLVE_OPTIONAL(rpcnGetFriends, "_armsx3_rpcnGetFriends");
+  ARMSX3_RESOLVE_OPTIONAL(rpcnGetInvites, "_armsx3_rpcnGetInvites");
+  ARMSX3_RESOLVE_OPTIONAL(rpcnAcceptInvite, "_armsx3_rpcnAcceptInvite");
+  ARMSX3_RESOLVE_OPTIONAL(rpcnDeclineInvite, "_armsx3_rpcnDeclineInvite");
+  ARMSX3_RESOLVE_OPTIONAL(rpcnFriendsSession, "_armsx3_rpcnFriendsSession");
+  ARMSX3_RESOLVE_OPTIONAL(rpcnCreateAccount, "_armsx3_rpcnCreateAccount");
+  ARMSX3_RESOLVE_OPTIONAL(rpcnDeleteTrophies, "_armsx3_rpcnDeleteTrophies");
+  ARMSX3_RESOLVE_OPTIONAL(rpcnResendToken, "_armsx3_rpcnResendToken");
+  ARMSX3_RESOLVE_OPTIONAL(rpcnSendResetToken, "_armsx3_rpcnSendResetToken");
+  ARMSX3_RESOLVE_OPTIONAL(rpcnResetPassword, "_armsx3_rpcnResetPassword");
 
   if (!missing.empty()) {
     std::string list;
@@ -710,6 +743,137 @@ Java_com_armsx3_NativeBridge_rpcnSetIpv6(JNIEnv *, jclass, jboolean enabled) {
   if (auto fn = core_fn(&CoreApi::rpcnSetIpv6)) {
     fn(enabled != JNI_FALSE);
   }
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_armsx3_NativeBridge_rpcnAddFriend(JNIEnv *env, jclass, jstring npid) {
+  auto fn = core_fn(&CoreApi::rpcnAddFriend);
+  if (!fn) {
+    return to_jstring(env, "RPCN social API is unavailable in this core.");
+  }
+  const std::string npid_str = jstring_to_string(env, npid);
+  return to_jstring(env, fn(npid_str));
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_armsx3_NativeBridge_rpcnRemoveFriend(JNIEnv *env, jclass,
+                                              jstring npid) {
+  auto fn = core_fn(&CoreApi::rpcnRemoveFriend);
+  if (!fn) {
+    return to_jstring(env, "RPCN social API is unavailable in this core.");
+  }
+  const std::string npid_str = jstring_to_string(env, npid);
+  return to_jstring(env, fn(npid_str));
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_armsx3_NativeBridge_rpcnGetFriends(JNIEnv *env, jclass) {
+  auto fn = core_fn(&CoreApi::rpcnGetFriends);
+  if (!fn) {
+    return to_jstring(env, "");
+  }
+  return to_jstring(env, fn());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_armsx3_NativeBridge_rpcnGetInvites(JNIEnv *env, jclass) {
+  auto fn = core_fn(&CoreApi::rpcnGetInvites);
+  if (!fn) {
+    return to_jstring(env, "");
+  }
+  return to_jstring(env, fn());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_armsx3_NativeBridge_rpcnAcceptInvite(JNIEnv *env, jclass, jlong id) {
+  auto fn = core_fn(&CoreApi::rpcnAcceptInvite);
+  if (!fn) {
+    return to_jstring(env, "RPCN social API is unavailable in this core.");
+  }
+  return to_jstring(env, fn(static_cast<u64>(id)));
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_armsx3_NativeBridge_rpcnDeclineInvite(JNIEnv *env, jclass, jlong id) {
+  auto fn = core_fn(&CoreApi::rpcnDeclineInvite);
+  if (!fn) {
+    return to_jstring(env, "RPCN social API is unavailable in this core.");
+  }
+  return to_jstring(env, fn(static_cast<u64>(id)));
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_armsx3_NativeBridge_rpcnFriendsSession(JNIEnv *env, jclass,
+                                                jboolean open) {
+  auto fn = core_fn(&CoreApi::rpcnFriendsSession);
+  if (!fn) {
+    return to_jstring(env, "RPCN social API is unavailable in this core.");
+  }
+  return to_jstring(env, fn(open != JNI_FALSE));
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_armsx3_NativeBridge_rpcnCreateAccount(
+    JNIEnv *env, jclass, jstring npid, jstring password, jstring onlineName,
+    jstring email) {
+  auto fn = core_fn(&CoreApi::rpcnCreateAccount);
+  if (!fn) {
+    return to_jstring(env, "RPCN social API is unavailable in this core.");
+  }
+  const std::string npid_str = jstring_to_string(env, npid);
+  const std::string password_str = jstring_to_string(env, password);
+  const std::string online_name_str = jstring_to_string(env, onlineName);
+  const std::string email_str = jstring_to_string(env, email);
+  return to_jstring(
+      env, fn(npid_str, password_str, online_name_str, email_str));
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_armsx3_NativeBridge_rpcnDeleteTrophies(JNIEnv *env, jclass) {
+  auto fn = core_fn(&CoreApi::rpcnDeleteTrophies);
+  if (!fn) {
+    return to_jstring(env, "RPCN social API is unavailable in this core.");
+  }
+  return to_jstring(env, fn());
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_armsx3_NativeBridge_rpcnResendToken(JNIEnv *env, jclass,
+                                             jstring npid,
+                                             jstring password) {
+  auto fn = core_fn(&CoreApi::rpcnResendToken);
+  if (!fn) {
+    return to_jstring(env, "RPCN social API is unavailable in this core.");
+  }
+  const std::string npid_str = jstring_to_string(env, npid);
+  const std::string password_str = jstring_to_string(env, password);
+  return to_jstring(env, fn(npid_str, password_str));
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_armsx3_NativeBridge_rpcnSendResetToken(JNIEnv *env, jclass,
+                                                jstring npid, jstring email) {
+  auto fn = core_fn(&CoreApi::rpcnSendResetToken);
+  if (!fn) {
+    return to_jstring(env, "RPCN social API is unavailable in this core.");
+  }
+  const std::string npid_str = jstring_to_string(env, npid);
+  const std::string email_str = jstring_to_string(env, email);
+  return to_jstring(env, fn(npid_str, email_str));
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_armsx3_NativeBridge_rpcnResetPassword(JNIEnv *env, jclass,
+                                               jstring npid, jstring token,
+                                               jstring password) {
+  auto fn = core_fn(&CoreApi::rpcnResetPassword);
+  if (!fn) {
+    return to_jstring(env, "RPCN social API is unavailable in this core.");
+  }
+  const std::string npid_str = jstring_to_string(env, npid);
+  const std::string token_str = jstring_to_string(env, token);
+  const std::string password_str = jstring_to_string(env, password);
+  return to_jstring(env, fn(npid_str, token_str, password_str));
 }
 
 extern "C" JNIEXPORT jstring JNICALL
