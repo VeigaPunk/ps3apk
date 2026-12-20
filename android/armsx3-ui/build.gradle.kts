@@ -1,4 +1,5 @@
-// Top-level build file where you can add configuration options common to all sub-projects/modules.
+// Minimal standalone shell: one :app module, pure-framework Java, zero runtime dependencies.
+// AGP 9.5.3 + Gradle 9.9.4; android.builtInKotlin=false keeps Kotlin stdlib out of the APK.
 plugins {
-    alias(libs.plugins.android.application) apply false
+    id("com.android.application") version "9.5.3" apply false
 }
