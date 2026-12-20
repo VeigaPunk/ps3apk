@@ -2622,7 +2622,9 @@ static std::atomic<bool> g_disc_insert_enabled{false};
 
 
 // Remote play (remote_play.cpp): keeps a stream on a game that restarts itself.
+#ifndef ARMSX3_NO_REMOTE_PLAY
 void remote_play_on_run();
+#endif
 
 static void setupCallbacks() {
   g_emu_callbacks = emu_callbacks{
@@ -2639,7 +2641,11 @@ static void setupCallbacks() {
 
             g_mainThreadDispatcher.post(std::move(cb));
           },
+#ifndef ARMSX3_NO_REMOTE_PLAY
       .on_run = [](auto...) { remote_play_on_run(); },
+#else
+      .on_run = [](auto...) {},
+#endif
       .on_pause = [](auto...) {},
       .on_resume = [](auto...) {},
       .on_stop = [](auto...) {},

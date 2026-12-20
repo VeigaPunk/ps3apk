@@ -1,3 +1,4 @@
+#ifndef ARMSX3_NO_REMOTE_PLAY
 // Remote play, online hosting: a port opened on the host's router (UPnP) for the session.
 //
 // Online, the friend reaches the host straight across the internet, with no relay. Where the
@@ -192,3 +193,4 @@ extern "C" void _armsx3_remotePlayUpnpUnmap(int external_port)
 	const int result = UPNP_DeletePortMapping(g_urls.controlURL, g_data.first.servicetype, external.c_str(), "UDP", nullptr);
 	rp_upnp_log.notice("Remote play: router port %d closed (%d)", external_port, result);
 }
+#endif  // ARMSX3_NO_REMOTE_PLAY
