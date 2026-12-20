@@ -113,6 +113,8 @@ set_property(TARGET armsx3-core APPEND PROPERTY LINK_DEPENDS ${ARMSX3_CORE_EXPOR
 # 65,530-mapping cap through scudo while compiling with 8 workers. See src/armsx3-mimalloc.cpp.
 # static.c is mimalloc's whole allocator in one unit; it does not replace malloc. Huge pages stay
 # as they are (mimalloc would turn them off for the whole process on Android, JIT code included).
+# Both mimalloc units compile with hidden visibility so --gc-sections can drop unreachable
+# allocator text and mi_* leaves the dynamic symbol table.
 set(ARMSX3_MIMALLOC_DIR ${CMAKE_SOURCE_DIR}/3rdparty/mimalloc/mimalloc)
 target_sources(armsx3-core PRIVATE
     src/armsx3-mimalloc.cpp
@@ -120,7 +122,9 @@ target_sources(armsx3-core PRIVATE
 )
 set_source_files_properties(${ARMSX3_MIMALLOC_DIR}/src/static.c PROPERTIES
     COMPILE_DEFINITIONS "MI_DEBUG=0;MI_SECURE=0;MI_DEFAULT_ALLOW_THP=1;MI_DEFAULT_ARENA_EAGER_COMMIT=1"
-    COMPILE_OPTIONS "-w")
+    COMPILE_OPTIONS "-w;-fvisibility=hidden")
+set_source_files_properties(src/armsx3-mimalloc.cpp PROPERTIES
+    COMPILE_OPTIONS "-fvisibility=hidden")
 target_include_directories(armsx3-core PRIVATE ${ARMSX3_MIMALLOC_DIR}/include)
 
 target_compile_features(armsx3-core PRIVATE cxx_std_23)

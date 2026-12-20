@@ -70,6 +70,10 @@ exec "$CM/cmake" -S "$ROOT" -B "$BUILD_DIR" -G Ninja \
   -DUSE_SYSTEM_OPENAL=OFF \
   -DUSE_SYSTEM_FAUDIO=OFF \
   -DUSE_SYSTEM_MVK=OFF \
+  `# unused on Android (zstd legacy frames/dictbuilder, pugixml XPath for trophy/clan XML)` \
+  -DZSTD_LEGACY_SUPPORT=OFF \
+  -DZSTD_BUILD_DICTBUILDER=OFF \
+  -DPUGIXML_NO_XPATH=ON \
   `# required backends: Vulkan RSX, LLVM JIT, RPCN/sys_net, audio and pad support` \
   -DUSE_VULKAN=ON \
   `# desktop-only features` \
