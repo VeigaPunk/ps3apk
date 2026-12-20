@@ -24,7 +24,7 @@
 
 ## 当前状态
 
-全部 gate rung 为 OPEN/BLOCKED：无实体 ARM64 设备、无合法游戏/固件/账号证据。不得声称任何 rung 或 gate 已通过；release guard 必须拒绝 release 与 remote。
+G1 两项（`installed_launch`、`legal_fixture`）在 x86_64 AVD 上为 PREFLIGHT_ONLY：固定 MIT `rsxtimestamp` 实测 1800 帧 0 错误 PASS（`3b3eef9fa` 修复 ARM64 计数器校准），但 AVD 证据不可验收。G2 全部 rung 与 G1 验收仍为 OPEN/BLOCKED：无实体 ARM64 设备、无合法游戏/固件/账号证据。不得声称任何 rung 或 gate 已通过；release guard 必须拒绝 release 与 remote。
 
 ## 命令示例
 
