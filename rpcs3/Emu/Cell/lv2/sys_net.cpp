@@ -41,6 +41,7 @@
 #include "sys_net/lv2_socket_p2p.h"
 #include "sys_net/lv2_socket_p2ps.h"
 #include "sys_net/sys_net_helpers.h"
+#include "sys_net/sys_net_policy.h"
 
 LOG_CHANNEL(sys_net);
 LOG_CHANNEL(sys_net_dump);
@@ -1211,9 +1212,10 @@ error_code sys_net_bnet_socket(ppu_thread& ppu, lv2_socket_family family, lv2_so
 
 	sys_net.warning("sys_net_bnet_socket(family=%s, type=%s, protocol=%s)", family, type, protocol);
 
-	if (family != SYS_NET_AF_INET)
+	if (!sys_net_policy::is_supported_socket_family(family))
 	{
-		sys_net.error("sys_net_bnet_socket(): unknown family (%d)", family);
+		sys_net.error("sys_net_bnet_socket(): unsupported family (%d)", family);
+		return -SYS_NET_EAFNOSUPPORT;
 	}
 
 	if (type != SYS_NET_SOCK_STREAM && type != SYS_NET_SOCK_DGRAM && type != SYS_NET_SOCK_RAW && type != SYS_NET_SOCK_DGRAM_P2P && type != SYS_NET_SOCK_STREAM_P2P)
