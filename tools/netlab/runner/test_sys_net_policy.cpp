@@ -53,50 +53,29 @@ namespace
 		CHECK(!sys_net_policy::is_supported_socket_family(SYS_NET_AF_UNSPEC));
 	}
 
-	void test_bind_port_plan()
+	void test_low_port_bind_returns_eacces_without_remap()
 	{
-		// P2P reserves UDP 3658 internally; guest-visible port stays 3658.
-		const auto p2p = sys_net_policy::plan_bind_port(SYS_NET_SOCK_DGRAM, 3658);
-		CHECK(p2p.host_port == 3659);
-		CHECK(p2p.remapped);
-		CHECK(sys_net_policy::guest_sockname_port(3658, p2p.host_port, p2p.remapped) == 3658);
+		// Privileged ports are never rewritten to an ephemeral host port. The
+		// native bind error is returned to the guest; EACCES and Android's EPERM
+		// policy both map to SYS_NET_EACCES.
+		for (const u16 port : {u16{1}, u16{53}, u16{80}, u16{443}, u16{1023}})
+		{
+			CHECK(sys_net_policy::host_bind_port(SYS_NET_SOCK_DGRAM, port) == port);
+			CHECK(sys_net_policy::host_bind_port(SYS_NET_SOCK_STREAM, port) == port);
+		}
 
-		// TCP 3658 is not the P2P reservation.
-		const auto tcp3658 = sys_net_policy::plan_bind_port(SYS_NET_SOCK_STREAM, 3658);
-		CHECK(tcp3658.host_port == 3658);
-		CHECK(!tcp3658.remapped);
+		CHECK(sys_net_policy::host_bind_port(SYS_NET_SOCK_DGRAM, 1024) == 1024);
+		CHECK(sys_net_policy::host_bind_port(SYS_NET_SOCK_DGRAM, 3074) == 3074);
+		CHECK(sys_net_policy::host_bind_port(SYS_NET_SOCK_DGRAM, 0) == 0);
 
-		// Normal unprivileged ports bind as requested.
-		const auto normal = sys_net_policy::plan_bind_port(SYS_NET_SOCK_DGRAM, 3074);
-		CHECK(normal.host_port == 3074);
-		CHECK(!normal.remapped);
+		const auto eacces = sys_net_policy::map_native_error(EACCES);
+		CHECK(eacces && eacces->code == SYS_NET_EACCES);
+		const auto eperm = sys_net_policy::map_native_error(EPERM);
+		CHECK(eperm && eperm->code == SYS_NET_EACCES);
 
-		// Port 0 means "pick one" and is never remapped as privileged.
-		const auto ephemeral = sys_net_policy::plan_bind_port(SYS_NET_SOCK_DGRAM, 0);
-		CHECK(ephemeral.host_port == 0);
-		CHECK(!ephemeral.remapped);
-		CHECK(!sys_net_policy::can_remap_privileged_port(0));
-
-		CHECK(sys_net_policy::can_remap_privileged_port(1));
-		CHECK(sys_net_policy::can_remap_privileged_port(53));
-		CHECK(sys_net_policy::can_remap_privileged_port(1023));
-		CHECK(!sys_net_policy::can_remap_privileged_port(1024));
-
-		// First attempt uses guest port (failed with EACCES on Android); retry uses
-		// an ephemeral host port while getsockname() still reports 53.
-		const auto first = sys_net_policy::plan_bind_port(SYS_NET_SOCK_DGRAM, 53);
-		CHECK(first.host_port == 53);
-		CHECK(!first.remapped);
-
-		const auto retry = sys_net_policy::plan_bind_port(SYS_NET_SOCK_DGRAM, 53, true);
-		CHECK(retry.host_port == 0);
-		CHECK(retry.remapped);
-		CHECK(sys_net_policy::guest_sockname_port(53, 41000, retry.remapped) == 53);
-
-		// The fallback never rewrites an already-unprivileged port.
-		const auto retry_normal = sys_net_policy::plan_bind_port(SYS_NET_SOCK_DGRAM, 3074, true);
-		CHECK(retry_normal.host_port == 3074);
-		CHECK(!retry_normal.remapped);
+		// Historical UDP 3658 P2P reservation remains; TCP 3658 is untouched.
+		CHECK(sys_net_policy::host_bind_port(SYS_NET_SOCK_DGRAM, 3658) == 3659);
+		CHECK(sys_net_policy::host_bind_port(SYS_NET_SOCK_STREAM, 3658) == 3658);
 	}
 
 	void test_dns_truncation()
@@ -138,7 +117,7 @@ int main()
 {
 	test_error_mapping();
 	test_socket_family_policy();
-	test_bind_port_plan();
+	test_low_port_bind_returns_eacces_without_remap();
 	test_dns_truncation();
 	test_ip_public_policy();
 

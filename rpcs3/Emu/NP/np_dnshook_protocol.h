@@ -42,7 +42,86 @@ namespace np::dnshook_protocol
 		return static_cast<std::uint16_t>((static_cast<std::uint16_t>(data[0]) << 8) | data[1]);
 	}
 
-	// Strictly parse one non-truncated A/IN query with no answer, authority, or additional records.
+	// Skip one possibly compressed DNS name, validating label/pointer bounds and
+	// rejecting forward/looping pointers. On success `offset` points past the
+	// name as encoded in the message (i.e. past the first pointer, if present).
+	inline bool skip_dns_name(const std::uint8_t* data, std::size_t len, std::size_t& offset)
+	{
+		if (!data || offset >= len)
+		{
+			return false;
+		}
+
+		std::size_t cursor = offset;
+		std::size_t end_offset = 0;
+		std::vector<std::size_t> pointer_positions;
+		std::size_t steps = 0;
+
+		while (true)
+		{
+			if (cursor >= len || ++steps > 512)
+			{
+				return false;
+			}
+
+			const std::uint8_t label = data[cursor];
+
+			if (label == 0)
+			{
+				++cursor;
+				offset = end_offset ? end_offset : cursor;
+				return true;
+			}
+
+			if ((label & 0xC0) == 0xC0)
+			{
+				if (len - cursor < 2)
+				{
+					return false;
+				}
+
+				if (!end_offset)
+				{
+					end_offset = cursor + 2;
+				}
+
+				const std::size_t target = (static_cast<std::size_t>(label & 0x3F) << 8) | data[cursor + 1];
+
+				if (target < dns_header_size || target >= len || target >= cursor)
+				{
+					return false;
+				}
+
+				if (std::find(pointer_positions.begin(), pointer_positions.end(), cursor) != pointer_positions.end() || pointer_positions.size() >= 16)
+				{
+					return false;
+				}
+
+				pointer_positions.push_back(cursor);
+				cursor = target;
+				continue;
+			}
+
+			if ((label & 0xC0) != 0)
+			{
+				return false;
+			}
+
+			const std::size_t label_size = label;
+			++cursor;
+
+			if (label_size > len - cursor)
+			{
+				return false;
+			}
+
+			cursor += label_size;
+		}
+	}
+
+	// Strictly parse one non-truncated A/IN query. Additional records are
+	// validated (bounds and compression-pointer safe) so real resolvers' EDNS
+	// OPT queries still reach IP-swap interception; answer/authority must be empty.
 	inline std::optional<parsed_dns_query> parse_dns_a_query(const std::uint8_t* data, std::size_t len)
 	{
 		if (!data || len < dns_header_size)
@@ -57,7 +136,7 @@ namespace np::dnshook_protocol
 		const std::uint16_t ns_count = read_u16_be(data + 8);
 		const std::uint16_t ar_count = read_u16_be(data + 10);
 
-		if (qr || tc || qd_count != 1 || an_count != 0 || ns_count != 0 || ar_count != 0)
+		if (qr || tc || qd_count != 1 || an_count != 0 || ns_count != 0)
 		{
 			return std::nullopt;
 		}
@@ -127,8 +206,33 @@ namespace np::dnshook_protocol
 		}
 
 		offset += 4;
+		const std::size_t question_end = offset;
 
-		// A strict single-question query has no trailing bytes after QTYPE/QCLASS.
+		// Optional additional records (e.g. EDNS OPT): every RR must be complete
+		// and accounted for; no unparsed trailing bytes are allowed.
+		if (ar_count > (len - offset) / 11)
+		{
+			return std::nullopt;
+		}
+
+		for (std::uint16_t index = 0; index < ar_count; ++index)
+		{
+			if (!skip_dns_name(data, len, offset) || len - offset < 10)
+			{
+				return std::nullopt;
+			}
+
+			const std::uint16_t rd_length = read_u16_be(data + offset + 8);
+			offset += 10;
+
+			if (rd_length > len - offset)
+			{
+				return std::nullopt;
+			}
+
+			offset += rd_length;
+		}
+
 		if (offset != len)
 		{
 			return std::nullopt;
@@ -137,7 +241,7 @@ namespace np::dnshook_protocol
 		parsed_dns_query query;
 		std::copy_n(data, dns_header_size, query.header.begin());
 		query.hostname = std::move(hostname);
-		query.question.assign(data + dns_header_size, data + offset);
+		query.question.assign(data + dns_header_size, data + question_end);
 		return query;
 	}
 
@@ -202,10 +306,14 @@ namespace np::dnshook_protocol
 		response.reserve(dns_header_size + query.question.size() + answer_prefix.size() + ipv4.size());
 		response.insert(response.end(), query.header.begin(), query.header.end());
 
-		response[2] |= 0x80; // QR
-		response[3] |= 0x80; // RA
-		response[6] = 0x00;  // ANCOUNT = 1
+		response[2] |= 0x80;                  // QR
+		response[3] = static_cast<std::uint8_t>((response[3] & 0xF0) | 0x80); // RA, RCODE=0
+		response[6] = 0x00;                   // ANCOUNT = 1
 		response[7] = 0x01;
+		response[8] = 0x00;                   // NSCOUNT = 0
+		response[9] = 0x00;
+		response[10] = 0x00;                  // ARCOUNT = 0 (strip EDNS/OPT)
+		response[11] = 0x00;
 
 		response.insert(response.end(), query.question.begin(), query.question.end());
 		response.insert(response.end(), answer_prefix.begin(), answer_prefix.end());

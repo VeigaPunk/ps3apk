@@ -90,44 +90,18 @@ namespace sys_net_policy
 #undef SYS_NET_ERROR_CASE
 	}
 
-	struct bind_port_plan
-	{
-		u16 host_port;
-		bool remapped;
-	};
-
-	// A guest port of 0 means "pick one", so it stays 0 and is never remapped.
-	// UDP 3658 is reserved by RPCS3's P2P socket and has always been bound as 3659
-	// on the host. Ports below 1024 are retried on an ephemeral host port only
-	// after the host refuses the original bind with EACCES/EPERM.
 	constexpr bool is_supported_socket_family(lv2_socket_family family)
 	{
 		return family == SYS_NET_AF_INET;
 	}
 
-	constexpr bool can_remap_privileged_port(u16 guest_port)
+	// Determine the host port for bind(). Only the historical UDP 3658 P2P
+	// reservation is shifted to 3659. Privileged ports are never silently
+	// remapped: the host's EACCES/EPERM is reported to the guest as EACCES so a
+	// bind that cannot receive inbound traffic on the requested port fails.
+	constexpr u16 host_bind_port(lv2_socket_type type, u16 guest_port)
 	{
-		return guest_port > 0 && guest_port < 1024;
-	}
-
-	constexpr bind_port_plan plan_bind_port(lv2_socket_type type, u16 guest_port, bool privileged_fallback = false)
-	{
-		if (privileged_fallback)
-		{
-			return can_remap_privileged_port(guest_port) ? bind_port_plan{0, true} : bind_port_plan{guest_port, false};
-		}
-
-		if (type == SYS_NET_SOCK_DGRAM && guest_port == 3658)
-		{
-			return {3659, true};
-		}
-
-		return {guest_port, false};
-	}
-
-	constexpr u16 guest_sockname_port(u16 guest_port, u16 host_port, bool remapped)
-	{
-		return remapped ? guest_port : host_port;
+		return type == SYS_NET_SOCK_DGRAM && guest_port == 3658 ? 3659 : guest_port;
 	}
 
 	// A fabricated DNS reply is larger than the guest query. recvfrom must copy

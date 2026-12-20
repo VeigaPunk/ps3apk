@@ -92,6 +92,36 @@ namespace
 		return out;
 	}
 
+	// R17 host-dns53.log measured a real guest query with the same shape:
+	// qname raw.githubusercontent.com + A/IN question + one root-named EDNS OPT
+	// additional RR (type 41, zero TTL/RDLENGTH, ARCOUNT=1). The resolver's
+	// advertised UDP size is 4096 (0x1000); 0xffe4 from the log printout is also
+	// accepted because OPT CLASS is a transport hint, not a match constraint.
+	bytes make_measured_edns_opt_query(std::uint16_t id, std::uint16_t udp_size)
+	{
+		bytes out = make_header(id, 0x0100, 1, 0, 0, 1);
+		append_question(out, "raw.githubusercontent.com", 1, 1);
+		out.push_back(0x00); // OPT owner name: root
+		append_u16(out, 41); // TYPE = OPT
+		append_u16(out, udp_size);
+		append_u16(out, 0);  // TTL upper 16 bits
+		append_u16(out, 0);  // TTL lower 16 bits
+		append_u16(out, 0);  // RDLENGTH = 0
+		return out;
+	}
+
+	bytes append_additional_fields(bytes out, std::uint16_t type, std::uint16_t value, std::uint16_t rdlength,
+		bytes rdata = {})
+	{
+		append_u16(out, type);
+		append_u16(out, value);
+		append_u16(out, 0);
+		append_u16(out, 0);
+		append_u16(out, rdlength);
+		out.insert(out.end(), rdata.begin(), rdata.end());
+		return out;
+	}
+
 	struct hook_result
 	{
 		std::int32_t result = -1;
@@ -166,6 +196,147 @@ namespace
 		const hook_result analyzed = analyze_swapped_a_query(query, swaps);
 		CHECK(analyzed.result == static_cast<std::int32_t>(query.size()));
 		CHECK(analyzed.reply.has_value() && *analyzed.reply == expected_response);
+	}
+
+	void test_edns_opt_query_still_matches_swap_and_response_strips_opt()
+	{
+		const std::vector<swap_entry> swaps{{"raw.githubusercontent.com", {127, 0, 0, 1}}};
+
+		for (const std::uint16_t udp_size : {std::uint16_t{4096}, std::uint16_t{65508}})
+		{
+			const bytes query = make_measured_edns_opt_query(3791, udp_size);
+			CHECK(query.size() == 54);
+
+			const auto parsed = parse_dns_a_query(query.data(), query.size());
+			CHECK(parsed.has_value());
+			if (!parsed)
+			{
+				continue;
+			}
+
+			CHECK(parsed->hostname == "raw.githubusercontent.com");
+			CHECK(parsed->question.size() == 31);
+
+			const auto match = find_swap_ip(parsed->hostname, swaps);
+			CHECK(match.has_value());
+			if (!match)
+			{
+				continue;
+			}
+
+			const bytes response = build_dns_a_response(*parsed, match->ipv4);
+			// Header 12 + question 31 + answer 16. The 11-byte EDNS OPT record
+			// is not copied and all header counts describe only the answer.
+			CHECK(response.size() == 59);
+			CHECK(response.size() == query.size() - 11 + 16);
+			CHECK(response[0] == 0x0E && response[1] == 0xCF);
+			CHECK(response[2] == 0x81 && response[3] == 0x80);
+			CHECK(response[4] == 0x00 && response[5] == 0x01);
+			CHECK(response[6] == 0x00 && response[7] == 0x01);
+			CHECK(response[8] == 0x00 && response[9] == 0x00);
+			CHECK(response[10] == 0x00 && response[11] == 0x00);
+
+			const bytes expected_question(query.begin() + dns_header_size,
+				query.begin() + static_cast<std::ptrdiff_t>(dns_header_size + parsed->question.size()));
+			CHECK(std::equal(expected_question.begin(), expected_question.end(), response.begin() + dns_header_size));
+			const bytes expected_answer{
+				0xC0, 0x0C, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x3B, 0x00, 0x04,
+				127, 0, 0, 1,
+			};
+			CHECK(std::equal(expected_answer.begin(), expected_answer.end(), response.begin() + dns_header_size + 31));
+
+			const hook_result analyzed = analyze_swapped_a_query(query, swaps);
+			CHECK(analyzed.result == static_cast<std::int32_t>(query.size()));
+			CHECK(analyzed.reply.has_value() && *analyzed.reply == response);
+		}
+
+		const bytes unmatched = make_measured_edns_opt_query(3792, 4096);
+		const std::vector<swap_entry> other_swaps{{"other.invalid", {127, 0, 0, 1}}};
+		CHECK(parse_dns_a_query(unmatched.data(), unmatched.size()).has_value());
+		CHECK_REJECTED(unmatched, other_swaps);
+	}
+
+	void test_accepts_two_well_formed_additional_records_and_compressed_owner()
+	{
+		const std::vector<swap_entry> swaps{{"raw.githubusercontent.com", {127, 0, 0, 1}}};
+		const bytes base = make_measured_edns_opt_query(0x4242, 4096);
+		// Replace root OPT name (1 byte) with a valid backwards compression pointer
+		// to the question qname at offset 12, then add a second well-formed RR.
+		bytes query(base.begin(), base.begin() + static_cast<std::ptrdiff_t>(base.size() - 11));
+		query.push_back(0xC0);
+		query.push_back(0x0C);
+		query = append_additional_fields(std::move(query), 41, 4096, 0);
+		query.push_back(0x00); // second RR owner name: root
+		query = append_additional_fields(std::move(query), 1, 1, 4, {127, 0, 0, 1});
+		query[10] = 0x00; // ARCOUNT = 2
+		query[11] = 0x02;
+
+		const auto parsed = parse_dns_a_query(query.data(), query.size());
+		CHECK(parsed.has_value());
+		if (parsed)
+		{
+			CHECK(parsed->hostname == "raw.githubusercontent.com");
+			const bytes response = build_dns_a_response(*parsed, {127, 0, 0, 1});
+			CHECK(response.size() == 59);
+			CHECK(response[10] == 0x00 && response[11] == 0x00);
+		}
+		CHECK(analyze_swapped_a_query(query, swaps).reply.has_value());
+	}
+
+	void test_rejects_malformed_additional_records()
+	{
+		const std::vector<swap_entry> swaps{{"raw.githubusercontent.com", {127, 0, 0, 1}}};
+		const bytes valid = make_measured_edns_opt_query(0x5555, 4096);
+
+		for (std::size_t prefix_size = 0; prefix_size < valid.size(); ++prefix_size)
+		{
+			CHECK(!parse_dns_a_query(valid.data(), prefix_size).has_value());
+		}
+
+		bytes trailing = valid;
+		trailing.push_back(0x00);
+		CHECK(!parse_dns_a_query(trailing.data(), trailing.size()).has_value());
+		CHECK_REJECTED(trailing, swaps);
+
+		// RDLENGTH claims one byte but no RDATA remains.
+		bytes bad_rdlength = valid;
+		bad_rdlength[53] = 0x01;
+		CHECK(!parse_dns_a_query(bad_rdlength.data(), bad_rdlength.size()).has_value());
+
+		// Replace the OPT owner with malformed compression pointers: out-of-bounds,
+		// forward/to-header target, self pointer, and a two-node pointer loop.
+		const std::size_t owner_offset = 43;
+		bytes out_of_bounds = valid;
+		out_of_bounds[owner_offset] = 0xC0;
+		out_of_bounds[owner_offset + 1] = 0xFF;
+		CHECK(!parse_dns_a_query(out_of_bounds.data(), out_of_bounds.size()).has_value());
+
+		bytes to_header = valid;
+		to_header[owner_offset] = 0xC0;
+		to_header[owner_offset + 1] = 0x00;
+		CHECK(!parse_dns_a_query(to_header.data(), to_header.size()).has_value());
+
+		bytes forward_pointer = valid;
+		forward_pointer[owner_offset] = 0xC0;
+		forward_pointer[owner_offset + 1] = static_cast<std::uint8_t>(owner_offset + 2);
+		CHECK(!parse_dns_a_query(forward_pointer.data(), forward_pointer.size()).has_value());
+
+		bytes self_pointer = valid;
+		self_pointer[owner_offset] = 0xC0;
+		self_pointer[owner_offset + 1] = static_cast<std::uint8_t>(owner_offset);
+		CHECK(!parse_dns_a_query(self_pointer.data(), self_pointer.size()).has_value());
+
+		bytes loop_query = make_header(0x5556, 0x0100, 1, 0, 0, 2);
+		append_question(loop_query, "raw.githubusercontent.com", 1, 1);
+		const std::size_t first_owner = loop_query.size();
+		loop_query.push_back(0xC0);
+		loop_query.push_back(static_cast<std::uint8_t>(first_owner + 12)); // forward to second name
+		loop_query = append_additional_fields(std::move(loop_query), 41, 4096, 0);
+		loop_query.push_back(0xC0);
+		loop_query.push_back(static_cast<std::uint8_t>(first_owner)); // back to first pointer
+		loop_query = append_additional_fields(std::move(loop_query), 1, 1, 0);
+		CHECK(!parse_dns_a_query(loop_query.data(), loop_query.size()).has_value());
+		CHECK_REJECTED(loop_query, swaps);
 	}
 
 	void test_case_insensitive_and_wildcard_matching()
@@ -399,11 +570,14 @@ namespace
 int main()
 {
 	run_test("valid A/IN synthetic name reply preserves ID/question and TTL", test_valid_a_in_synthetic_name_reply);
+	run_test("measured EDNS OPT query matches swap and strips OPT from reply", test_edns_opt_query_still_matches_swap_and_response_strips_opt);
+	run_test("accepts well-formed additional records and compressed owner names", test_accepts_two_well_formed_additional_records_and_compressed_owner);
+	run_test("malformed/truncated additional records and pointers rejected", test_rejects_malformed_additional_records);
 	run_test("case-insensitive and wildcard match semantics", test_case_insensitive_and_wildcard_matching);
 	run_test("non-A QTYPE (AAAA/CNAME/ANY/0) rejected without reply", test_rejects_non_a_qtype_without_reply);
 	run_test("non-IN QCLASS rejected without reply", test_rejects_non_in_qclass_without_reply);
 	run_test("truncated header/qname and missing QTYPE/QCLASS rejected", test_rejects_truncated_or_missing_fields);
-	run_test("multi-question/TC/QR/AN/NS/AR header counts rejected", test_rejects_bad_header_flags_and_counts);
+	run_test("multi-question/TC/QR/AN/NS and truncated ARCOUNT rejected", test_rejects_bad_header_flags_and_counts);
 	run_test("unmatched name rejected without reply", test_rejects_unmatched_name_without_reply);
 	run_test("malformed qname and trailing bytes rejected", test_rejects_malformed_qname_boundaries);
 	run_test("DNS name wire-length 255-byte boundary", test_name_wire_length_bounds);

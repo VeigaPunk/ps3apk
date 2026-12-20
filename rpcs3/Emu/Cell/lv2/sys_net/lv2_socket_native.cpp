@@ -126,9 +126,6 @@ std::tuple<bool, s32, shared_ptr<lv2_socket>, sys_net_sockaddr> lv2_socket_nativ
 
 		// Sockets inherit non blocking behaviour from their parent
 		newsock->so_nbio = so_nbio;
-		// Accepted sockets keep the guest's local port when the listener was remapped
-		newsock->guest_bound_port = guest_bound_port;
-		newsock->bound_port_remapped = bound_port_remapped;
 
 		sys_net_sockaddr ps3_addr = native_addr_to_sys_net_addr(native_addr);
 
@@ -163,15 +160,17 @@ s32 lv2_socket_native::bind(const sys_net_sockaddr& addr)
 	}
 
 	const u16 guest_port = psa_in->sin_port.value();
-	auto plan = sys_net_policy::plan_bind_port(type, guest_port);
+	const u16 host_port = sys_net_policy::host_bind_port(type, guest_port);
 
 	::sockaddr_in native_addr{};
 	native_addr.sin_family      = AF_INET;
-	native_addr.sin_port        = std::bit_cast<u16, be_t<u16>>(plan.host_port);
+	native_addr.sin_port        = std::bit_cast<u16, be_t<u16>>(host_port);
 	native_addr.sin_addr.s_addr = saddr;
 	::socklen_t native_addr_len = sizeof(native_addr);
 
-	auto finish_bind = [&](const sys_net_policy::bind_port_plan& used) -> s32
+	sys_net.warning("[Native] Trying to bind %s:%d", native_addr.sin_addr, host_port);
+
+	if (::bind(native_socket, reinterpret_cast<struct sockaddr*>(&native_addr), native_addr_len) == 0)
 	{
 		// Only UPNP port forward binds to 0.0.0.0
 		if (saddr == 0)
@@ -192,36 +191,18 @@ s32 lv2_socket_native::bind(const sys_net_sockaddr& addr)
 		}
 
 		last_bound_addr = addr;
-		guest_bound_port = guest_port;
-		bound_port_remapped = used.remapped;
 		return CELL_OK;
-	};
-
-	sys_net.warning("[Native] Trying to bind %s:%d", native_addr.sin_addr, plan.host_port);
-
-	if (::bind(native_socket, reinterpret_cast<struct sockaddr*>(&native_addr), native_addr_len) == 0)
-	{
-		return finish_bind(plan);
 	}
 
 	auto error = get_last_error(false);
 
-	// Android and Linux deny unprivileged binds below 1024. Retry on an ephemeral
-	// host port while keeping the guest-visible port in getsockname()/infoctl().
-	if (error == SYS_NET_EACCES && sys_net_policy::can_remap_privileged_port(guest_port))
+#ifdef __linux__
+	if (error == SYS_NET_EACCES && guest_port < 1024)
 	{
-		sys_net.warning("The game tried to bind privileged port %u; remapping to an unprivileged port", guest_port);
-
-		plan = sys_net_policy::plan_bind_port(type, guest_port, true);
-		native_addr.sin_port = std::bit_cast<u16, be_t<u16>>(plan.host_port);
-
-		if (::bind(native_socket, reinterpret_cast<struct sockaddr*>(&native_addr), native_addr_len) == 0)
-		{
-			return finish_bind(plan);
-		}
-
-		error = get_last_error(false);
+		sys_net.error("The game tried to bind a port < 1024 which is privileged on Linux\n"
+					  "Consider setting rpcs3 privileges for it with: setcap 'cap_net_bind_service=+ep' /path/to/rpcs3");
 	}
+#endif
 
 	return -error;
 }
@@ -360,9 +341,6 @@ std::pair<s32, sys_net_sockaddr> lv2_socket_native::getsockname()
 		ensure(native_addr.ss_family == AF_INET);
 
 		sys_net_sockaddr sn_addr = native_addr_to_sys_net_addr(native_addr);
-
-		auto* addr_in = reinterpret_cast<sys_net_sockaddr_in*>(&sn_addr);
-		addr_in->sin_port = sys_net_policy::guest_sockname_port(guest_bound_port, addr_in->sin_port.value(), bound_port_remapped);
 
 		return {CELL_OK, sn_addr};
 	}
