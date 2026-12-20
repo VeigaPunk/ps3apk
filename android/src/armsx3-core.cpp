@@ -8010,12 +8010,15 @@ static bool installIso(JNIEnv *env, fs::file &&file, jlong progressId) {
     return false;
   }
 
-  if (auto gameInfo = fetchGameInfo(sfo)) {
-    sendGameInfo(env, progressId, {{*gameInfo}});
-  }
-
+  // The ISO installs into config/games/<TITLE_ID>; tell fetchGameInfo where it
+  // will live. Without the root a non-DG category (homebrew) falls back to
+  // dev_hdd0/game/<TITLE_ID>, which does not exist and cannot boot.
   std::filesystem::path destinationPath =
       fs::get_config_dir() + "games/" + std::string(title_id);
+
+  if (auto gameInfo = fetchGameInfo(sfo, destinationPath)) {
+    sendGameInfo(env, progressId, {{*gameInfo}});
+  }
   std::size_t filesCount = 0;
 
   auto roots = [&] {
