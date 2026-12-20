@@ -1,0 +1,186 @@
+{
+  "schema": "ps3apk.netlab.title_profile.v1",
+  "title_id": "bo1",
+  "name": "Call of Duty: Black Ops",
+  "platform": "PS3",
+  "release_year": 2010,
+  "evidence_policy": {
+    "labels": ["SOURCE", "MEASURED", "INFERENCE"],
+    "rule": "Service availability is not authentication; authentication is not matchmaking; matchmaking is not a joined match; a measured listener is not a login or session.",
+    "observed_claims": {
+      "auth_login": "not_tested",
+      "lobby": "not_tested",
+      "matchmaking": "not_tested",
+      "joined_match": "not_tested",
+      "peer_play": "not_tested"
+    }
+  },
+  "title_update": {
+    "latest_tu": "1.13",
+    "online_baseline": "TU 1.13 with clean base install and no map packs installed",
+    "evidence": "SOURCE",
+    "source": "R20 (RPCS3 compatibility page lists latest patchset T12 Update v01.13, 62.31 MB; setsid/ps3-tools hardware confirmation; patch released 13-14 Sep 2011)",
+    "notes": "Latest documented PS3 title update is 1.13. Do not conflate with PC/Steam TU 14. Whether an older PS3 TU can authenticate today is UNKNOWN. Installed DLC map packs are reported to block public-match placement; do not modify commercial game assets. This baseline is not a success claim."
+  },
+  "rpcn_compatibility": {
+    "compatible": false,
+    "connects": false,
+    "create_join_lobbies": false,
+    "match_with_others": false,
+    "online_features_working": false,
+    "requires_custom_servers": "not_available",
+    "evidence": "SOURCE",
+    "captured_at": "2026-12-20",
+    "source": "RPCS3 Wiki RPCN Compatibility List",
+    "row": "Call of Duty: Black Ops | 1.13 | N/A | No | No | No | No | Not available",
+    "notes": "RPCN does not support BO1 netplay and by design does not serve real PS3 systems."
+  },
+  "ports": {
+    "tcp": [
+      {
+        "range": "80",
+        "ports": [80],
+        "role": "historical_psn_http",
+        "evidence": "SOURCE",
+        "source": "Historical 2011 Activision Support port guidance reposted; current Activision port page omits BO1",
+        "notes": "Historical/community-corroborated port list; not current issuer documentation."
+      },
+      {
+        "range": "81",
+        "ports": [81],
+        "role": "historical_psn_http_alt",
+        "evidence": "SOURCE",
+        "source": "Historical 2011 Activision Support port guidance reposted",
+        "notes": "Historical/community-corroborated port list; not current issuer documentation."
+      },
+      {
+        "range": "443",
+        "ports": [443],
+        "role": "historical_psn_https",
+        "evidence": "SOURCE",
+        "source": "Historical 2011 Activision Support port guidance reposted; R20 measured TCP 443 timeout on auth/lobby hostnames",
+        "notes": "Measured TCP 443 timeouts are inconclusive and are not evidence of service death."
+      },
+      {
+        "range": "3074",
+        "ports": [3074],
+        "role": "demonware_auth_lobby_outbound",
+        "evidence": "MEASURED",
+        "measured_at": "2026-12-20",
+        "source": "R20 DNS/TCP probe 2026-12-20: auth and lobby hostnames accepted TCP 3074; TCP 443 timed out",
+        "notes": "Listener reachability only; does not represent authentication, lobby, matchmaking, joined match, or peer play. TCP 443 timeout is not evidence of service death."
+      },
+      {
+        "range": "5223",
+        "ports": [5223],
+        "role": "historical_psn_port_forwarding",
+        "evidence": "SOURCE",
+        "source": "Historical 2011 Activision Support port guidance reposted",
+        "notes": "Historical/community-corroborated port list; not current issuer documentation."
+      }
+    ],
+    "udp": [
+      {
+        "range": "81",
+        "ports": [81],
+        "role": "historical_psn_udp",
+        "evidence": "SOURCE",
+        "source": "Historical 2011 Activision Support port guidance reposted",
+        "notes": "UDP was not measured in R20."
+      },
+      {
+        "range": "3074",
+        "ports": [3074],
+        "role": "gameplay_peer_host_and_nat_discovery",
+        "evidence": "SOURCE",
+        "source": "R20 architecture implications and historical 2011 Activision Support port guidance reposted",
+        "notes": "Inbound UDP 3074 is required for hosting and peer gameplay; UDP was not measured in R20."
+      },
+      {
+        "range": "3075",
+        "ports": [3075],
+        "role": "gameplay_peer_host_bind",
+        "evidence": "SOURCE",
+        "source": "Historical 2011 Activision Support port guidance reposted",
+        "notes": "UDP was not measured in R20."
+      },
+      {
+        "range": "3478",
+        "ports": [3478],
+        "role": "nat_traversal_stun",
+        "evidence": "SOURCE",
+        "source": "Historical 2011 Activision Support port guidance reposted; R20 STUN probe on cod7-stun UDP 3478 timed out",
+        "notes": "R20 STUN UDP 3478 timeout is inconclusive (possible egress filtering) and is not evidence of service death."
+      },
+      {
+        "range": "3658",
+        "ports": [3658],
+        "role": "ps3_p2p_signaling_voice_online_data",
+        "evidence": "SOURCE",
+        "source": "Historical 2011 Activision Support port guidance reposted (direct PS3-to-PS3 voice/online data)",
+        "notes": "UDP was not measured in R20."
+      }
+    ]
+  },
+  "official_endpoints": [
+    {
+      "hostname": "cod7-ps3-auth.prod.demonware.net",
+      "role": "publisher_auth_listener_informational",
+      "status": "informational",
+      "evidence": "MEASURED",
+      "measured_at": "2026-12-20",
+      "measurement": "DNS resolved to 185.34.107.28; TCP 3074 listener accepted a connection; TCP 443 timed out; no game protocol bytes sent",
+      "dns_ipv4": "185.34.107.28",
+      "tcp_3074": "open",
+      "tcp_443": "timeout_inconclusive",
+      "stun_udp_3478": "timeout_inconclusive",
+      "timeout_interpretation": "TCP 443 and STUN UDP 3478 timeouts are inconclusive and are not evidence of service death.",
+      "listener_only": true,
+      "reachability_only": true,
+      "reachability_scope": "measured_listener_only_2026-12-20",
+      "not_representing": ["auth", "lobby", "match"],
+      "proof_boundary": "measured listener only (2026-12-20); not evidence of authentication, lobby, matchmaking, joined match, or peer play",
+      "does_not_represent": ["auth_login", "lobby", "matchmaking", "joined_match", "peer_play"],
+      "hostname_usage": "static_metadata_only_never_resolve_or_connect_in_tests"
+    },
+    {
+      "hostname": "cod7-ps3-lobby.prod.demonware.net",
+      "role": "publisher_lobby_listener_informational",
+      "status": "informational",
+      "evidence": "MEASURED",
+      "measured_at": "2026-12-20",
+      "measurement": "DNS resolved to 185.34.107.69; TCP 3074 listener accepted a connection; TCP 443 timed out; no game protocol bytes sent",
+      "dns_ipv4": "185.34.107.69",
+      "tcp_3074": "open",
+      "tcp_443": "timeout_inconclusive",
+      "stun_udp_3478": "timeout_inconclusive",
+      "timeout_interpretation": "TCP 443 and STUN UDP 3478 timeouts are inconclusive and are not evidence of service death.",
+      "listener_only": true,
+      "reachability_only": true,
+      "reachability_scope": "measured_listener_only_2026-12-20",
+      "not_representing": ["auth", "lobby", "match"],
+      "proof_boundary": "measured listener only (2026-12-20); not evidence of authentication, lobby, matchmaking, joined match, or peer play",
+      "does_not_represent": ["auth_login", "lobby", "matchmaking", "joined_match", "peer_play"],
+      "hostname_usage": "static_metadata_only_never_resolve_or_connect_in_tests"
+    }
+  ],
+  "custom_server": "not_available",
+  "custom_server_details": {
+    "status": "not_available",
+    "evidence": "SOURCE",
+    "available": false,
+    "implemented": false,
+    "validated": false,
+    "notes": "No demonstrated working PS3 BO1 custom Demonware replacement was found in the surveyed public projects; this is a bounded search result, not a proof of absence. openpak/demonware targets PS3 MW3 only; open-bitdemon-emulator defines a T5 enum but has no T5 handler; T5Jool/OpenBLOPS are native PC recompilations with their own directory/relay, not PS3 clients."
+  },
+  "replacement_server_evidence": "not_available",
+  "protocol_notes": {
+    "evidence": "SOURCE",
+    "notes": [
+      "Centralized Demonware auth/lobby/matchmaking/stats tier plus peer-hosted gameplay (listen-server/star with host selection); a login or lobby does not mean a playable peer session.",
+      "RPCN/RPCS3 does not support BO1 netplay; RPCN FAQ states it does not work with real PS3 systems.",
+      "DLC state, NAT type, title-update mismatch, region, and population can each stop a match; a TCP listener or publisher status page does not establish authentication or a joined match.",
+      "Historical BO1 port guidance is community-corroborated and not current issuer documentation; R20 measured TCP 3074 listener open on 2026-12-20 while TCP 443 and STUN UDP 3478 timed out inconclusively."
+    ]
+  }
+}
