@@ -23,6 +23,7 @@
 #include "Emu/Cell/Modules/sceNp.h"
 #include "Emu/Cell/Modules/sceNpClans.h"
 #include "Emu/NP/clans_client.h"
+#include "Emu/NP/clans_http.h"
 #include "Emu/NP/clans_config.h"
 #include "Emu/NP/np_helpers.h"
 #include "Emu/system_config.h"
@@ -131,44 +132,29 @@ namespace clan
 		return (size + 2) / 3 * 4 + 1;
 	}
 
-	size_t clans_client::curl_write_callback(void* data, size_t size, size_t nmemb, void* clientp)
-	{
-		const size_t realsize = size * nmemb;
-		std::vector<char>* mem = static_cast<std::vector<char>*>(clientp);
-
-		const size_t old_size = mem->size();
-		mem->resize(old_size + realsize);
-		memcpy(mem->data() + old_size, data, realsize);
-
-		return realsize;
-	}
-
 	struct clan_request_ctx
 	{
 		clan_request_ctx()
 		{
-			curl = curl_easy_init();
+			std::string error;
+			http_client = clan::http::create_client(error);
 
-			if (!curl)
+			if (!http_client)
 			{
-				clan_log.error("curl_easy_init failed");
-				return;
+				clan_log.error("HTTP client init failed: %s", error);
 			}
-
-			CURLcode err = curl_easy_setopt(curl, CURLOPT_SSL_OPTIONS, CURLSSLOPT_NATIVE_CA);
-			if (err != CURLE_OK) clan_log.error("curl_easy_setopt(CURLOPT_SSL_OPTIONS): %s", curl_easy_strerror(err));
 		}
 
 		~clan_request_ctx()
 		{
-			if (curl)
+			if (http_client)
 			{
-				curl_easy_cleanup(curl);
-				curl = nullptr;
+				clan::http::destroy_client(http_client);
+				http_client = nullptr;
 			}
 		}
 
-		CURL* curl = nullptr;
+		clan::http::client* http_client = nullptr;
 
 		// TODO: this was arbitrarily chosen -- see if there's a real amount
 		static constexpr u32 SCE_NP_CLANS_MAX_CTX_NUM = 16;
@@ -204,7 +190,7 @@ namespace clan
 		}
 
 		const auto ctx = idm::get_unlocked<clan_request_ctx>(id);
-		if (!ctx || !ctx->curl)
+		if (!ctx || !ctx->http_client)
 		{
 			idm::remove<clan_request_ctx>(id);
 			return SceNpClansError::SCE_NP_CLANS_ERROR_NOT_INITIALIZED;
@@ -227,10 +213,8 @@ namespace clan
 	{
 		auto ctx = idm::get_unlocked<clan_request_ctx>(req_id);
 
-		if (!ctx || !ctx->curl)
+		if (!ctx || !ctx->http_client)
 			return SCE_NP_CLANS_ERROR_NOT_INITIALIZED;
-
-		CURL* curl = ctx->curl;
 
 		ClanRequestType req_type = ClanRequestType::FUNC;
 		const pugi::xml_node clan = xml_body.child("clan"sv);
@@ -248,45 +232,14 @@ namespace clan
 
 		const std::string xml = oss.str();
 
-		char err_buf[CURL_ERROR_SIZE];
-		err_buf[0] = '\0';
-
 		std::vector<char> response_buffer;
 
-		CURLcode err = curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
-		if (err != CURLE_OK) clan_log.error("curl_easy_setopt(CURLOPT_URL): %s", curl_easy_strerror(err));
+		const clan::http::post_result post_result = clan::http::post(ctx->http_client, url, xml, response_buffer);
 
-		err = curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, curl_write_callback);
-		if (err != CURLE_OK) clan_log.error("curl_easy_setopt(CURLOPT_WRITEFUNCTION): %s", curl_easy_strerror(err));
-
-		err = curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response_buffer);
-		if (err != CURLE_OK) clan_log.error("curl_easy_setopt(CURLOPT_WRITEDATA): %s", curl_easy_strerror(err));
-
-		err = curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, err_buf);
-		if (err != CURLE_OK) clan_log.error("curl_easy_setopt(CURLOPT_ERRORBUFFER): %s", curl_easy_strerror(err));
-
-		// WARN: This disables certificate verification!
-		err = curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 0L);
-		if (err != CURLE_OK) clan_log.error("curl_easy_setopt(CURLOPT_SSL_VERIFYHOST): %s", curl_easy_strerror(err));
-
-		err = curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 0L);
-		if (err != CURLE_OK) clan_log.error("curl_easy_setopt(CURLOPT_SSL_VERIFYPEER): %s", curl_easy_strerror(err));
-
-		err = curl_easy_setopt(curl, CURLOPT_POST, 1);
-		if (err != CURLE_OK) clan_log.error("curl_easy_setopt(CURLOPT_POST): %s", curl_easy_strerror(err));
-
-		err = curl_easy_setopt(curl, CURLOPT_POSTFIELDS, xml.c_str());
-		if (err != CURLE_OK) clan_log.error("curl_easy_setopt(CURLOPT_POSTFIELDS): %s", curl_easy_strerror(err));
-
-		err = curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, xml.size());
-		if (err != CURLE_OK) clan_log.error("curl_easy_setopt(CURLOPT_POSTFIELDSIZE): %s", curl_easy_strerror(err));
-
-		err = curl_easy_perform(curl);
-
-		if (err != CURLE_OK)
+		if (!post_result.ok)
 		{
-			clan_log.error("curl_easy_perform() failed: %s", curl_easy_strerror(err));
-			clan_log.error("Error buffer: %s", err_buf);
+			clan_log.error("HTTP request failed: %s", post_result.error);
+			clan_log.error("Error buffer: %s", post_result.detail);
 			return SCE_NP_CLANS_ERROR_BAD_REQUEST;
 		}
 
