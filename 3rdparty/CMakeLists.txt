@@ -392,7 +392,10 @@ add_subdirectory(llvm EXCLUDE_FROM_ALL)
 add_subdirectory(wolfssl EXCLUDE_FROM_ALL)
 
 # CURL
-add_subdirectory(curl EXCLUDE_FROM_ALL)
+# Android uses the core's clean-room HTTP client; libcurl is desktop-only.
+if(NOT ANDROID)
+    add_subdirectory(curl EXCLUDE_FROM_ALL)
+endif()
 
 # MINIUPNP
 add_subdirectory(miniupnp EXCLUDE_FROM_ALL)
@@ -446,7 +449,9 @@ add_library(3rdparty::openal ALIAS 3rdparty_openal)
 add_library(3rdparty::ffmpeg ALIAS 3rdparty_ffmpeg)
 add_library(3rdparty::glew ALIAS 3rdparty_glew)
 add_library(3rdparty::wolfssl ALIAS wolfssl)
-add_library(3rdparty::libcurl ALIAS 3rdparty_libcurl)
+if(NOT ANDROID)
+    add_library(3rdparty::libcurl ALIAS 3rdparty_libcurl)
+endif()
 add_library(3rdparty::soundtouch ALIAS soundtouch)
 add_library(3rdparty::sdl3 ALIAS ${SDL3_TARGET})
 add_library(3rdparty::miniupnpc ALIAS 3rdparty_miniupnpc)

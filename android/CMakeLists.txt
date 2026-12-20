@@ -30,7 +30,7 @@ endif()
 foreach(_armsx3_required_target
     3rdparty_vulkan 3rdparty_llvm
     glslang spirv-cross-core spirv-cross-glsl
-    libcurl_static wolfssl libprotobuf libminiupnpc-static yaml-cpp
+    wolfssl libprotobuf libminiupnpc-static yaml-cpp
     cubeb oboe soundtouch
     hidapi::libusb usb-1.0-static Fusion)
     if(NOT TARGET ${_armsx3_required_target})

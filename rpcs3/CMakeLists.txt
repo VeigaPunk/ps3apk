@@ -77,7 +77,7 @@ if (BUILD_DESKTOP_FRONTEND)
             3rdparty::hidapi
             3rdparty::libusb
             3rdparty::wolfssl
-            3rdparty::libcurl
+            $<$<NOT:$<BOOL:${ANDROID}>>:3rdparty::libcurl>
             3rdparty::zlib
             3rdparty::opencv
             3rdparty::fusion)
