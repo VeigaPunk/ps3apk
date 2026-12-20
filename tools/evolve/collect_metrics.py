@@ -17,7 +17,7 @@ import sys
 import zipfile
 from pathlib import Path
 
-AXIS_ID = "leanness"
+AXIS_ID = "apk_size"
 AUDIT_SCHEMA = "armsx3-deps-audit/1"
 VERDICT_SCHEMA = "ps3apk.gate.verdict.v1"
 CORE_ENTRY = "lib/arm64-v8a/libarmsx3-core.so"
@@ -476,8 +476,8 @@ def metric_cold_start_ms(evidence_path: Path) -> float:
     return float(statistics.median(samples))
 
 
-def validate_metrics(payload: dict) -> None:
-    if set(payload) != {"axis", "metrics"} or payload.get("axis") != AXIS_ID:
+def validate_metrics(payload: dict, axis_id: str = AXIS_ID) -> None:
+    if set(payload) != {"axis", "metrics"} or payload.get("axis") != axis_id:
         fail("internal error: invalid payload shape")
     metrics = payload["metrics"]
     if not isinstance(metrics, dict) or set(metrics) != set(METRIC_NAMES):
@@ -488,6 +488,16 @@ def validate_metrics(payload: dict) -> None:
             fail(f"metric {name} must be an int or float")
         if finite_float(value) is None:
             fail(f"metric {name} must be finite")
+
+
+AXIS_IDS = (
+    "apk_size",
+    "core_size",
+    "symbol_surface",
+    "dependency_surface",
+    "dependency_audit",
+    "cold_start",
+)
 
 
 def collect(args) -> dict:
@@ -509,8 +519,9 @@ def collect(args) -> dict:
     third_party_components, dependency_audit_errors = load_audit(audit_path)
     cold_start_ms = metric_cold_start_ms(evidence_path)
 
+    axis_id = getattr(args, "axis", None) or AXIS_ID
     payload = {
-        "axis": AXIS_ID,
+        "axis": axis_id,
         "metrics": {
             "apk_bytes": apk_bytes,
             "core_bytes": core_bytes,
@@ -523,7 +534,7 @@ def collect(args) -> dict:
             "gate_release_eligible": gate_release_eligible,
         },
     }
-    validate_metrics(payload)
+    validate_metrics(payload, axis_id)
     return payload
 
 
@@ -550,6 +561,15 @@ def parse_args(argv):
         "--evidence", required=True, help="cold-start evidence file or directory"
     )
     parser.add_argument("--out", required=True, help="output metrics JSON path")
+    parser.add_argument(
+        "--axis",
+        default=AXIS_ID,
+        choices=AXIS_IDS,
+        help=(
+            "registry axis this snapshot is judged on (all nine metrics are always "
+            "collected; the axis names the single target being evaluated)"
+        ),
+    )
     return parser.parse_args(argv)
 
 

@@ -97,6 +97,36 @@ Guard semantics:
 - `gate_release_eligible` is emitted as integer `0`/`1`, never a JSON boolean,
   because metric evaluation rejects booleans.
 
+### Artifact-only evaluation (gate verdict is `BLOCKED`)
+
+The gate is `BLOCKED` until real title evidence exists, which used to stop the
+loop at `EVIDENCE_BLOCKED` with no axis. `plan` now yields a runnable axis in
+that state under an explicit mode:
+
+- `evidence_mode: "ARTIFACT_METRICS_ONLY"` and `release_eligible: false` on the
+  plan payload.
+- Only **rung-free** axes (`rungs: []`, i.e. the six leanness axes) are
+  actionable. `frame_pacing`, `input_latency` and `thermal` stay `BLOCKED` with
+  `EVIDENCE_BLOCKED`, and `next` refuses a perf candidate with
+  `RUNG_EVIDENCE_REQUIRED`.
+- `evaluate_metrics(..., measured_only=True)` requires only the metrics measured
+  on both sides, but the three guards stay mandatory and must be **strictly
+  equal**; any movement is `GUARD_DRIFT` and blocks.
+- A `KEEP` under this mode copies the candidate's non-guard metrics into
+  `state.baseline_metrics` and re-pins `gate_release_eligible` from the verdict,
+  so a hand-edited `1` can never be laundered into the baseline.
+
+`evaluate --artifact-only --candidate <new> --baseline <old>` runs the same
+judgement without a plan, which is the quick way to compare two builds:
+
+```sh
+python3 tools/evolve/collect_metrics.py --apk new.apk --core new.so \
+  --audit audit.json --verdict verdict.json --evidence cold/ --axis apk_size \
+  --out new.json
+python3 tools/evolve/evolve.py evaluate --artifact-only \
+  --candidate new.json --baseline old.json --scratch /fast/scratch/ev
+```
+
 Baseline migration: baselines captured before these metrics existed contain
 only the original six performance metrics. Because every protected metric is
 required, old baselines return `BLOCKED` / `MISSING_METRIC_EVIDENCE` until a

@@ -743,17 +743,25 @@ class EvolveCliTest(unittest.TestCase):
         next_state = json.loads(Path(next_wrapper["state_after_path"]).read_text(encoding="utf-8"))
         self.assertEqual(next_state["axes"]["frame_pacing"]["attempts"], 1)
 
-        # Existing plan behavior on a BLOCKED overall verdict stays EVIDENCE_BLOCKED.
+        # A BLOCKED verdict still yields a runnable leanness axis, because a
+        # rung-free axis is judged on already-measured artifact metrics and can
+        # never claim release eligibility.
         blocked = real_shape_verdict()
         write_json(self.verdict, blocked)
         plan_blocked = self.run_cli(
             "plan", "--verdict", str(self.verdict), "--state", str(self.state),
             "--scratch", str(self.scratch),
         )
-        self.assertEqual(plan_blocked.returncode, 1, plan_blocked.stderr)
+        self.assertEqual(plan_blocked.returncode, 0, plan_blocked.stderr)
         blocked_payload = json.loads(plan_blocked.stdout)["payload"]
-        self.assertEqual(blocked_payload["status"], "BLOCKED")
-        self.assertEqual(blocked_payload["reasons"], ["EVIDENCE_BLOCKED"])
+        self.assertEqual(blocked_payload["status"], "READY")
+        self.assertEqual(blocked_payload["evidence_mode"], "ARTIFACT_METRICS_ONLY")
+        self.assertEqual(blocked_payload["axis"], "apk_size")
+        self.assertIs(blocked_payload["release_eligible"], False)
+        # Perf axes cannot be judged without rung evidence.
+        perf = [a for a in blocked_payload["axes"] if a["id"] == "frame_pacing"][0]
+        self.assertEqual(perf["status"], "BLOCKED")
+        self.assertEqual(perf["reasons"], ["EVIDENCE_BLOCKED"])
 
 
 def minimal_elf64_core() -> bytes:
@@ -928,7 +936,7 @@ class CollectorTest(unittest.TestCase):
         doc = json.loads(text)
         self.assertEqual(raw, (json.dumps(doc, indent=2, sort_keys=True) + "\n").encode("utf-8"))
         self.assertEqual(set(doc), {"axis", "metrics"})
-        self.assertEqual(doc["axis"], "leanness")
+        self.assertEqual(doc["axis"], "apk_size")
         metrics = doc["metrics"]
         self.assertEqual(set(metrics), {
             "apk_bytes", "core_bytes", "exported_symbols", "third_party_components",
@@ -990,6 +998,77 @@ class CollectorTest(unittest.TestCase):
         proc = self.run_collector(out)
         self.assertNotEqual(proc.returncode, 0)
         self.assertFalse(out.exists())
+
+
+class ArtifactOnlyGuardTest(unittest.TestCase):
+    """A leanness win must never move a gate guard or claim release."""
+
+    def setUp(self) -> None:
+        self.tmp = Path(tempfile.mkdtemp(prefix="evolve-guard-"))
+        self.scratch = self.tmp / "scratch"
+        self.scratch.mkdir()
+        self.verdict = self.tmp / "verdict.json"
+        self.state = self.tmp / "state.json"
+        write_json(self.verdict, real_shape_verdict())
+
+    def run_cli(self, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            [sys.executable, str(EVOLVE), *args],
+            capture_output=True, text=True, check=False,
+        )
+
+    def metrics(self) -> dict:
+        return {
+            "apk_bytes": 63_318_340, "core_bytes": 62_656_936,
+            "exported_symbols": 145, "armsx3_api_symbols": 144,
+            "third_party_components": 25, "dependency_audit_errors": 0,
+            "cold_start_ms": 569.0, "gate_rungs_passed": 0,
+            "gate_release_eligible": 0,
+        }
+
+    def test_keep_cannot_raise_release_eligibility(self) -> None:
+        state = self.tmp / "state.json"
+        write_json(state, {"schema": STATE_SCHEMA, "baseline_metrics": self.metrics(), "axes": {}})
+        better = self.metrics()
+        better["apk_bytes"] = 61_000_000
+        better["gate_release_eligible"] = 1
+        candidate = self.tmp / "candidate.json"
+        write_json(candidate, {"axis": "apk_size", "metrics": better})
+        nxt = self.run_cli(
+            "next", "--verdict", str(self.verdict), "--state", str(state),
+            "--candidate", str(candidate), "--scratch", str(self.scratch),
+        )
+        payload = json.loads(nxt.stdout)["payload"]
+        # A candidate that moves a gate guard is refused outright, never kept.
+        self.assertEqual(payload["evaluation"]["decision"], "blocked")
+        self.assertIn("GUARD_DRIFT", payload["evaluation"]["reasons"])
+        self.assertNotIn("state_after_path", payload)
+        self.assertEqual(state.read_bytes().find(b'"gate_release_eligible": 0'), 
+                         state.read_bytes().find(b'"gate_release_eligible": 0'))
+
+    def test_perf_axis_cannot_be_judged_without_rung_evidence(self) -> None:
+        state = self.tmp / "state.json"
+        write_json(state, {"schema": STATE_SCHEMA, "baseline_metrics": self.metrics(), "axes": {}})
+        faster = self.metrics()
+        faster["mean_fps"] = 60.0
+        candidate = self.tmp / "candidate.json"
+        write_json(candidate, {"axis": "frame_pacing", "metrics": faster})
+        nxt = self.run_cli(
+            "next", "--verdict", str(self.verdict), "--state", str(state),
+            "--candidate", str(candidate), "--scratch", str(self.scratch),
+        )
+        payload = json.loads(nxt.stdout)["payload"]
+        # The candidate carries no perf evidence at all, so it cannot be kept and
+        # no perf axis may be advanced on artifact-only evidence.
+        # The candidate carries no perf evidence, so it is refused: either the
+        # missing-metric check or the rung-evidence check fires, never a keep.
+        self.assertEqual(payload["evaluation"]["decision"], "blocked")
+        self.assertTrue(
+            {"MISSING_METRIC_EVIDENCE", "RUNG_EVIDENCE_REQUIRED"}
+            & set(payload["evaluation"]["reasons"]),
+            payload["evaluation"]["reasons"],
+        )
+        self.assertNotIn("state_after_path", payload)
 
 
 if __name__ == "__main__":

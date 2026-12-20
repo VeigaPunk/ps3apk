@@ -210,6 +210,9 @@ AXIS_REGISTRY = {
     },
 }
 
+GUARD_METRICS = ("armsx3_api_symbols", "gate_rungs_passed", "gate_release_eligible")
+ARTIFACT_ONLY = "ARTIFACT_METRICS_ONLY"
+
 DEFAULT_MAX_ATTEMPTS = 3
 DEFAULT_CONFIG = {
     "schema": CONFIG_SCHEMA,
@@ -544,13 +547,23 @@ def build_plan(verdict_path: Path, state: dict, state_ref: dict | None, config: 
         "release_eligible": verdict.get("release_eligible"),
         "run_id": verdict.get("run_id"),
     }
-    if verdict.get("overall_status") not in ("PASS", "FAIL"):
+    overall = verdict.get("overall_status")
+    if overall not in ("PASS", "FAIL", BLOCKED):
         plan["status"] = BLOCKED
         plan["reasons"] = ["EVIDENCE_BLOCKED"]
         return plan
     rungs = verdict_rungs(verdict)
     state_axes = state.get("axes", {})
     analyses = [analyze_axis(a["id"], a["max_attempts"], rungs, state_axes) for a in config["axes"]]
+    if overall == BLOCKED:
+        # Gate evidence is incomplete. Only axes with no evidence rungs are
+        # actionable, and only on their already-measured artifact metrics: the
+        # axis is a size/dependency lever, never a release claim.
+        plan["evidence_mode"] = ARTIFACT_ONLY
+        plan["release_eligible"] = False
+        for analysis in analyses:
+            if axis_spec(analysis["id"])["rungs"]:
+                analysis.update({"status": BLOCKED, "reasons": ["EVIDENCE_BLOCKED"], "attempt": None})
     plan["axes"] = analyses
     selected = next((a for a in analyses if a["status"] == READY), None)
     if selected is not None:
@@ -562,6 +575,16 @@ def build_plan(verdict_path: Path, state: dict, state_ref: dict | None, config: 
             "target_metrics": selected["target_metrics"],
             "protected_metrics": selected["protected_metrics"],
         })
+        return plan
+    if overall == BLOCKED:
+        # Leanness budget, not evidence, is what stops the loop here: report
+        # the rung-free axes' own skip reasons instead of the evidence gap.
+        leanness = [a for a in analyses if not axis_spec(a["id"])["rungs"]]
+        plan["status"] = EXHAUSTED
+        plan["reasons"] = sorted({r for a in leanness for r in a["reasons"]})
+        if not leanness:
+            plan["status"] = BLOCKED
+            plan["reasons"] = ["EVIDENCE_BLOCKED"]
         return plan
     if any(a["status"] == BLOCKED for a in analyses):
         plan["status"] = BLOCKED
@@ -584,7 +607,8 @@ def _numeric(value) -> tuple[str, float | None]:
     return "ok", float(value)
 
 
-def evaluate_metrics(axis_id: str, baseline: dict, candidate: dict) -> dict:
+def evaluate_metrics(axis_id: str, baseline: dict, candidate: dict,
+                     measured_only: bool = False) -> dict:
     """Pure keep/reject decision; never mutates anything."""
     result: dict = {
         "decision": REJECT,
@@ -610,6 +634,10 @@ def evaluate_metrics(axis_id: str, baseline: dict, candidate: dict) -> dict:
         return result
 
     required = spec["target_metrics"] + spec["protected_metrics"]
+    if measured_only:
+        # Judge only metrics already measured on one side; guards stay required.
+        required = [m for m in required if m in GUARD_METRICS or m in baseline or m in candidate]
+        result["required_metrics"] = required
     values: dict[str, tuple[float, float]] = {}
     for metric in required:
         b_kind, b_val = _numeric(baseline.get(metric))
@@ -634,6 +662,13 @@ def evaluate_metrics(axis_id: str, baseline: dict, candidate: dict) -> dict:
 
     for metric in required:
         b_val, c_val = values[metric]
+        if measured_only and metric in GUARD_METRICS and b_val != c_val:
+            # No leanness change can move a gate guard; a moved guard means the
+            # candidate was measured against different evidence, not a win.
+            result.update({"decision": DECISION_BLOCKED, "reasons": ["GUARD_DRIFT"],
+                           "guard_drift": sorted(m for m in GUARD_METRICS if m in values
+                                                 and values[m][0] != values[m][1])})
+            return result
         direction = METRIC_DIRECTIONS[metric]
         delta = c_val - b_val
         improved = delta > 0 if direction == "max" else delta < 0
@@ -667,7 +702,8 @@ def evaluate_metrics(axis_id: str, baseline: dict, candidate: dict) -> dict:
 
 
 def build_evaluation(candidate_path: Path, state: dict, state_ref: dict | None,
-                     baseline_override: Path | None) -> dict:
+                     baseline_override: Path | None, measured_only: bool = False,
+                     axis_default: str | None = None) -> dict:
     evaluation: dict = {
         "schema": EVALUATE_SCHEMA,
         "decision": DECISION_BLOCKED,
@@ -724,7 +760,17 @@ def build_evaluation(candidate_path: Path, state: dict, state_ref: dict | None,
     if not isinstance(axis_id, str):
         evaluation["reasons"] = ["UNKNOWN_AXIS"]
         return evaluation
-    outcome = evaluate_metrics(axis_id, baseline_metrics, candidate_metrics)
+    if axis_id not in AXIS_REGISTRY:
+        # Snapshot producers emit one payload per metric set, not per axis. Under
+        # artifact-only evidence the metrics are judged on the planned axis.
+        if axis_default in AXIS_REGISTRY:
+            evaluation["axis_source"] = axis_id
+            axis_id = axis_default
+            evaluation["axis"] = axis_id
+        else:
+            evaluation["reasons"] = ["UNKNOWN_AXIS"]
+            return evaluation
+    outcome = evaluate_metrics(axis_id, baseline_metrics, candidate_metrics, measured_only)
     evaluation.update(outcome)
     evaluation["comparison"] = {
         "baseline_path": evaluation["inputs"]["baseline"].get("path"),
@@ -771,7 +817,21 @@ def state_transition(state: dict, plan: dict, evaluation: dict | None) -> dict:
         record(axis_id, evaluation["decision"])
         if evaluation["decision"] == KEEP:
             candidate_doc = load_json_file(Path(evaluation["inputs"]["candidate"]["path"]), "candidate")
-            new_state["baseline_metrics"] = candidate_doc["metrics"]
+            kept = dict(candidate_doc["metrics"])
+            if plan.get("evidence_mode") == ARTIFACT_ONLY:
+                # The gate guards describe the verdict, not the candidate. A
+                # leanness win must never rewrite them, or a hand-typed "1"
+                # would launder release eligibility into the baseline.
+                verdict_summary = plan.get("verdict_summary", {})
+                previous = state.get("baseline_metrics") or {}
+                for metric in GUARD_METRICS:
+                    if metric in previous:
+                        kept[metric] = previous[metric]
+                kept["gate_release_eligible"] = (
+                    1 if verdict_summary.get("release_eligible") is True else 0
+                )
+                kept["gate_rungs_passed"] = evaluation.get("gate_rungs_passed", kept.get("gate_rungs_passed"))
+            new_state["baseline_metrics"] = kept
     elif evaluation is None and plan["status"] == READY:
         record(plan["axis"], None)
     return new_state
@@ -780,9 +840,9 @@ def state_transition(state: dict, plan: dict, evaluation: dict | None) -> dict:
 def _evidence_usable(plan: dict) -> bool:
     if "verdict_summary" not in plan:
         return False
-    if plan["verdict_summary"].get("overall_status") not in ("PASS", "FAIL"):
-        return False
-    return not any(a["status"] == BLOCKED for a in plan.get("axes", []))
+    if plan["verdict_summary"].get("overall_status") in ("PASS", "FAIL"):
+        return not any(a["status"] == BLOCKED for a in plan.get("axes", []))
+    return plan.get("status") == READY and plan.get("evidence_mode") == ARTIFACT_ONLY
 
 
 def do_next(verdict_path: Path, state: dict, state_ref: dict | None, config: dict,
@@ -806,7 +866,21 @@ def do_next(verdict_path: Path, state: dict, state_ref: dict | None, config: dic
                 },
             }
         else:
-            evaluation = build_evaluation(candidate_path, state, state_ref, baseline_override)
+            mode = plan.get("evidence_mode")
+            evaluation = build_evaluation(candidate_path, state, state_ref, baseline_override,
+                                          measured_only=mode == ARTIFACT_ONLY,
+                                          axis_default=plan.get("axis") if mode == ARTIFACT_ONLY else None)
+            if mode == ARTIFACT_ONLY and evaluation.get("decision") != DECISION_BLOCKED:
+                try:
+                    rung_free = not axis_spec(evaluation.get("axis"))["rungs"]
+                except (KeyError, TypeError):
+                    rung_free = False
+                if not rung_free:
+                    evaluation.update({"decision": DECISION_BLOCKED,
+                                       "reasons": ["RUNG_EVIDENCE_REQUIRED"]})
+                elif evaluation.get("axis") != plan.get("axis"):
+                    evaluation.update({"decision": DECISION_BLOCKED, "reasons": ["AXIS_MISMATCH"],
+                                       "expected_axis": plan.get("axis")})
     state_after = state_transition(state, plan, evaluation)
     status = plan["status"]
     if evaluation is not None:
@@ -1184,6 +1258,8 @@ def main(argv: list[str] | None = None) -> int:
     p_eval.add_argument("--candidate", type=Path, required=True, help="{'axis': id, 'metrics': {...}} JSON")
     p_eval.add_argument("--baseline", type=Path, default=None,
                         help="baseline metrics JSON (default: state.baseline_metrics)")
+    p_eval.add_argument("--artifact-only", action="store_true",
+                        help="judge only metrics measured on both sides; guards stay required")
 
     p_next = sub.add_parser("next", parents=[common], help="plan + optional evaluation + state transition")
     p_next.add_argument("--verdict", type=Path, required=True)
@@ -1218,7 +1294,8 @@ def main(argv: list[str] | None = None) -> int:
             return exit_code_for(plan["status"])
 
         if args.command == "evaluate":
-            evaluation = build_evaluation(args.candidate, state, state_ref, args.baseline)
+            evaluation = build_evaluation(args.candidate, state, state_ref, args.baseline,
+                                          measured_only=args.artifact_only)
             receipt_path, _ = emit_artifact(scratch, "evaluate", evaluation)
             stdout_payload(receipt_path, evaluation)
             return exit_code_for(evaluation["decision"])
