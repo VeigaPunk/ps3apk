@@ -28,6 +28,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
@@ -38,6 +39,7 @@ NEXT_SCHEMA = "ps3apk.evolve.next.v1"
 STATE_SCHEMA = "ps3apk.evolve.state.v1"
 CONFIG_SCHEMA = "ps3apk.evolve.config.v1"
 CLI_SCHEMA = "ps3apk.evolve.cli.v1"
+UNBLOCK_SCHEMA = "ps3apk.evolve.unblock.v1"
 
 SCRATCH_ROOT = Path("/fast/scratch")
 
@@ -47,6 +49,50 @@ EXHAUSTED = "EXHAUSTED"
 KEEP = "keep"
 REJECT = "reject"
 DECISION_BLOCKED = "blocked"
+NOTHING_TO_UNBLOCK = "NOTHING_TO_UNBLOCK"
+
+DEFAULT_UNBLOCK_MAX_ATTEMPTS = 1
+
+# Pinned blocker classification precedence for `unblock`. Every finding is
+# classified; unknown codes fall through to UNCLASSIFIED and are never dropped.
+BLOCKER_CLASS_PRIORITY = (
+    "EVIDENCE_BUNDLE",
+    "PHYSICAL_DEVICE",
+    "EVIDENCE_REDACTION",
+    "EVIDENCE_SCOPE",
+    "METRIC_AXIS",
+    "UNCLASSIFIED",
+)
+BLOCKER_CODE_CLASSES = (
+    ("EVIDENCE_BUNDLE", (
+        "MISSING_MANIFEST",
+        "MISSING_HASHES_MANIFEST",
+        "MISSING_ARTIFACT",
+        "UNHASHED_ARTIFACT",
+        "HASH_MISMATCH",
+    )),
+    ("PHYSICAL_DEVICE", ("PREFLIGHT_ONLY", "NON_ARM64_DEVICE")),
+    ("EVIDENCE_REDACTION", ("UNREDACTED_ARTIFACT", "RAW_IDENTIFIER_KEY")),
+    ("EVIDENCE_SCOPE", (
+        "OUT_OF_SCOPE_MODE",
+        "LOGIN_ONLY_NOT_MATCH",
+        "RPCN_PSN_MISREPRESENTATION",
+        "FALSE_INTEROP_CLAIM",
+        "THERMAL_SEVERE",
+    )),
+)
+BLOCKER_CLASS_BY_CODE = {code: cls for cls, codes in BLOCKER_CODE_CLASSES for code in codes}
+METRIC_AXIS_BY_METRIC = {
+    "mean_fps": "frame_pacing",
+    "p99_frame_ms": "frame_pacing",
+    "pct_over_33_3ms": "frame_pacing",
+    "input_to_photon_p95_ms": "input_latency",
+    "thermal_drift_pct": "thermal",
+}
+METRIC_PATTERNS = {
+    metric: re.compile(r"(?<![A-Za-z0-9_])" + re.escape(metric) + r"(?![A-Za-z0-9_])")
+    for metric in METRIC_AXIS_BY_METRIC
+}
 
 # direction: "min" = lower is better, "max" = higher is better.
 METRIC_DIRECTIONS = {
@@ -187,6 +233,20 @@ def load_state(path: Path | None) -> tuple[dict, dict | None]:
         raise EvolveError(f"state {path} has invalid axes/baseline_metrics")
     if any(not isinstance(v, dict) for v in axes.values()):
         raise EvolveError(f"state {path} axis entries must be objects")
+    unblock_actions = state.get("unblock_actions", {})
+    if not isinstance(unblock_actions, dict):
+        raise EvolveError(f"state {path} unblock_actions must be an object")
+    for action_id, entry in unblock_actions.items():
+        if not isinstance(entry, dict):
+            raise EvolveError(f"state {path} unblock action {action_id} must be an object")
+        attempts = entry.get("attempts", 0)
+        if isinstance(attempts, bool) or not isinstance(attempts, int) or attempts < 0:
+            raise EvolveError(f"state {path} unblock action {action_id} attempts must be a non-negative int")
+        last_sig = entry.get("last_verdict_signature")
+        if last_sig is not None and not isinstance(last_sig, str):
+            raise EvolveError(
+                f"state {path} unblock action {action_id} last_verdict_signature must be a string or null"
+            )
     return state, file_ref(path)
 
 
@@ -218,6 +278,51 @@ def axis_spec(axis_id: str) -> dict:
         if metric not in METRIC_DIRECTIONS:
             raise EvolveError(f"axis registry metric {metric} missing direction")
     return spec
+
+def _positive_int(value, what: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise EvolveError(f"{what} must be a positive int")
+    return value
+
+
+def load_unblock_config(path: Path | None) -> tuple[dict, dict | None]:
+    """Load config for `unblock`; `axes` is optional, `unblock` bounds actions."""
+    if path is None:
+        return {"max_attempts": DEFAULT_UNBLOCK_MAX_ATTEMPTS, "classes": {}, "actions": {}}, None
+    config = load_json_file(path, "config")
+    if not isinstance(config, dict) or config.get("schema") != CONFIG_SCHEMA:
+        raise EvolveError(f"config {path} must be an object with schema={CONFIG_SCHEMA}")
+    if "axes" in config:
+        axes = config["axes"]
+        if not isinstance(axes, list):
+            raise EvolveError(f"config {path} axes must be a list")
+        for entry in axes:
+            if not isinstance(entry, dict) or not isinstance(entry.get("id"), str):
+                raise EvolveError(f"config {path} axis entries must be objects with an id")
+            budget = entry.get("max_attempts", DEFAULT_MAX_ATTEMPTS)
+            _positive_int(budget, f"config {path} axis {entry['id']}: max_attempts")
+    unblock = config.get("unblock", {})
+    if not isinstance(unblock, dict):
+        raise EvolveError(f"config {path} unblock must be an object")
+    default = unblock.get("max_attempts", config.get("max_attempts", DEFAULT_UNBLOCK_MAX_ATTEMPTS))
+    default = _positive_int(default, f"config {path} unblock max_attempts")
+    classes = unblock.get("classes", {})
+    if not isinstance(classes, dict):
+        raise EvolveError(f"config {path} unblock.classes must be an object")
+    norm_classes = {}
+    for cls, budget in classes.items():
+        if not isinstance(cls, str):
+            raise EvolveError(f"config {path} unblock.classes keys must be strings")
+        norm_classes[cls] = _positive_int(budget, f"config {path} unblock.classes[{cls}]")
+    actions = unblock.get("actions", {})
+    if not isinstance(actions, dict):
+        raise EvolveError(f"config {path} unblock.actions must be an object")
+    norm_actions = {}
+    for action_id, budget in actions.items():
+        if not isinstance(action_id, str):
+            raise EvolveError(f"config {path} unblock.actions keys must be strings")
+        norm_actions[action_id] = _positive_int(budget, f"config {path} unblock.actions[{action_id}]")
+    return {"max_attempts": default, "classes": norm_classes, "actions": norm_actions}, file_ref(path)
 
 
 # --------------------------------------------------------------------- plan
@@ -624,6 +729,332 @@ def do_next(verdict_path: Path, state: dict, state_ref: dict | None, config: dic
     return receipt, state_after
 
 
+# ------------------------------------------------------------------ unblock
+
+
+def required_inputs_for(blocker_class: str, code: str, axis: str | None) -> list[str]:
+    base = {
+        "EVIDENCE_BUNDLE": ["evidence-bundle"],
+        "PHYSICAL_DEVICE": ["physical-arm64-device"],
+        "EVIDENCE_REDACTION": ["redacted-evidence"],
+        "EVIDENCE_SCOPE": ["scoped-evidence"],
+        "METRIC_AXIS": ["metric-evidence"],
+        "UNCLASSIFIED": ["manual-triage"],
+    }.get(blocker_class, ["manual-triage"])
+    extras: list[str] = []
+    if blocker_class == "EVIDENCE_SCOPE":
+        if code in (
+            "OUT_OF_SCOPE_MODE",
+            "LOGIN_ONLY_NOT_MATCH",
+            "RPCN_PSN_MISREPRESENTATION",
+            "FALSE_INTEROP_CLAIM",
+        ):
+            extras.extend(["legal-firmware-4.93", "game-media"])
+        elif code == "THERMAL_SEVERE":
+            extras.append("thermal-evidence")
+    elif blocker_class == "METRIC_AXIS" and axis:
+        extras.append(f"{axis.replace('_', '-')}-metrics")
+    return sorted(set(base + extras))
+
+
+def verification_for(blocker_class: str, code: str, scope: str, axis: str | None) -> str:
+    target = scope or "global"
+    if blocker_class == "EVIDENCE_BUNDLE":
+        return (
+            f"Produce the missing or invalid evidence bundle item(s) for {target} ({code}), "
+            f"re-run tools/gate/run_gate.py, and confirm verdict.findings no longer contains "
+            f"{code} for scope {target}."
+        )
+    if blocker_class == "PHYSICAL_DEVICE":
+        return (
+            f"Re-run preflight and the affected gate rung on a physical arm64 Android device for "
+            f"{target}, and confirm verdict.findings no longer contains {code} for scope {target}."
+        )
+    if blocker_class == "EVIDENCE_REDACTION":
+        return (
+            f"Re-run the gate on redacted artifacts for {target} and confirm verdict.findings no "
+            f"longer contains {code} for scope {target}."
+        )
+    if blocker_class == "EVIDENCE_SCOPE":
+        return (
+            f"Re-run the gate with in-scope legal evidence covering {target} and confirm "
+            f"verdict.findings no longer contains {code} for scope {target}."
+        )
+    if blocker_class == "METRIC_AXIS":
+        return (
+            f"Collect candidate metrics on a physical arm64 device and evaluate them on axis "
+            f"{axis}; confirm the gate verdict no longer reports {code} for {target}."
+        )
+    return (
+        f"Triage the unknown blocker {code} for {target}, fix its cause, re-run "
+        f"tools/gate/run_gate.py, and confirm the finding disappears from verdict.findings."
+    )
+
+
+def _normalize_finding(finding) -> dict:
+    if not isinstance(finding, dict):
+        return {"code": "MALFORMED_FINDING", "message": "", "path": "", "scope": "", "status": ""}
+
+    def text(key: str) -> str:
+        value = finding.get(key)
+        return value if isinstance(value, str) else ""
+
+    return {
+        "code": text("code") or "UNKNOWN_FINDING",
+        "message": text("message"),
+        "path": text("path"),
+        "scope": text("scope"),
+        "status": text("status"),
+    }
+
+
+def verdict_signature(verdict: dict) -> str:
+    """Stable hash of the verdict's findings and rung failure reasons."""
+    findings = verdict.get("findings")
+    rows: list[list[str]] = []
+    if isinstance(findings, list):
+        for finding in findings:
+            if isinstance(finding, dict):
+                rows.append([
+                    str(finding.get("code")),
+                    str(finding.get("message")),
+                    str(finding.get("path")),
+                    str(finding.get("scope")),
+                    str(finding.get("status")),
+                ])
+            else:
+                rows.append(["MALFORMED_FINDING", str(finding)])
+    rows.sort(key=lambda row: json.dumps(row, sort_keys=True))
+    rungs = verdict_rungs(verdict)
+    rung_rows = [[name, rungs[name]["status"], rungs[name]["reasons"]] for name in sorted(rungs)]
+    material = {
+        "schema": verdict.get("schema"),
+        "overall_status": verdict.get("overall_status"),
+        "findings": rows,
+        "rungs": rung_rows,
+    }
+    return sha256_bytes(canonical_bytes(material))
+
+
+def classify_blockers(verdict: dict) -> tuple[list[dict], int, int]:
+    """Classify every finding plus metric-referencing rung reasons into actions."""
+    findings = verdict.get("findings")
+    if not isinstance(findings, list):
+        findings = []
+    groups: dict[tuple[str, str, str], dict] = {}
+    for raw in findings:
+        finding = _normalize_finding(raw)
+        code = finding["code"]
+        blocker_class = BLOCKER_CLASS_BY_CODE.get(code, "UNCLASSIFIED")
+        scope = finding["scope"]
+        key = (blocker_class, code, scope)
+        group = groups.get(key)
+        if group is None:
+            group = {
+                "class": blocker_class,
+                "code": code,
+                "scope": scope,
+                "axis": None,
+                "count": 0,
+                "paths": set(),
+                "rows": [],
+            }
+            groups[key] = group
+        group["count"] += 1
+        group["paths"].add(finding["path"])
+        group["rows"].append([
+            finding["code"],
+            finding["message"],
+            finding["path"],
+            finding["scope"],
+            finding["status"],
+        ])
+
+    rungs = verdict_rungs(verdict)
+    for rung_name in sorted(rungs):
+        result = rungs[rung_name]
+        if result["status"] == "PASS":
+            continue
+        for reason in sorted(set(result["reasons"])):
+            for metric in sorted(METRIC_AXIS_BY_METRIC):
+                if not METRIC_PATTERNS[metric].search(reason):
+                    continue
+                axis = METRIC_AXIS_BY_METRIC[metric]
+                key = ("METRIC_AXIS", metric, rung_name)
+                group = groups.get(key)
+                if group is None:
+                    group = {
+                        "class": "METRIC_AXIS",
+                        "code": metric,
+                        "scope": rung_name,
+                        "axis": axis,
+                        "count": 0,
+                        "paths": set(),
+                        "rows": [],
+                    }
+                    groups[key] = group
+                group["count"] += 1
+                group["rows"].append(["METRIC_AXIS", reason, rung_name, result["status"], axis])
+
+    actions: list[dict] = []
+    for (blocker_class, code, scope), group in groups.items():
+        action_id = f"{blocker_class}:{code}:{scope}"
+        rows = sorted(group["rows"], key=lambda row: json.dumps(row, sort_keys=True))
+        actions.append({
+            "action_id": action_id,
+            "class": blocker_class,
+            "code": code,
+            "scope": scope,
+            "axis": group["axis"],
+            "blocker_codes": sorted({code}),
+            "blocker_count": group["count"],
+            "paths": sorted(group["paths"]),
+            "required_inputs": required_inputs_for(blocker_class, code, group["axis"]),
+            "verification": verification_for(blocker_class, code, scope, group["axis"]),
+            "action_signature": sha256_bytes(canonical_bytes({"action_id": action_id, "rows": rows})),
+        })
+    actions.sort(key=lambda action: (BLOCKER_CLASS_PRIORITY.index(action["class"]), action["action_id"]))
+    return actions, len(findings), len(findings)
+
+
+def unblock_state_transition(state: dict, actions: list[dict], verdict_sig: str | None) -> dict:
+    """Pure successor state; input state is never mutated or written."""
+    new_state = {
+        "schema": STATE_SCHEMA,
+        "baseline_metrics": state.get("baseline_metrics"),
+        "axes": {k: dict(v) for k, v in state.get("axes", {}).items()},
+        "unblock_actions": {k: dict(v) for k, v in state.get("unblock_actions", {}).items()},
+    }
+    if verdict_sig is None:
+        return new_state
+    for action in actions:
+        if not action["eligible"]:
+            continue
+        action_id = action["action_id"]
+        entry = new_state["unblock_actions"].get(action_id, {})
+        prior_attempts = entry.get("attempts", 0)
+        last_sig = entry.get("last_verdict_signature")
+        if last_sig is not None and last_sig != verdict_sig:
+            prior_attempts = 0
+        new_state["unblock_actions"][action_id] = {
+            "attempts": prior_attempts + 1,
+            "last_verdict_signature": verdict_sig,
+        }
+    return new_state
+
+
+def build_unblock(verdict_path: Path, state: dict, state_ref: dict | None, config: dict,
+                  config_ref: dict | None) -> tuple[dict, dict]:
+    state_unblock = state.get("unblock_actions", {})
+    payload: dict = {
+        "schema": UNBLOCK_SCHEMA,
+        "status": BLOCKED,
+        "reasons": [],
+        "verdict_summary": None,
+        "verdict_signature": None,
+        "findings_total": 0,
+        "findings_classified": 0,
+        "actions": [],
+        "action_count": 0,
+        "eligible_action_count": 0,
+        "inputs": {
+            "verdict": {"path": str(verdict_path), "sha256": None},
+            "state": state_ref,
+            "config": config_ref if config_ref is not None
+            else {"path": None, "sha256": None, "default": True},
+        },
+        "rollback": {
+            "state_before_path": state_ref["path"] if state_ref else None,
+            "state_before_sha256": state_ref["sha256"] if state_ref else None,
+        },
+    }
+    if not verdict_path.is_file():
+        payload["reasons"] = ["MISSING_VERDICT"]
+        return payload, unblock_state_transition(state, [], None)
+    try:
+        verdict = load_json_file(verdict_path, "verdict")
+    except EvolveError as exc:
+        payload["reasons"] = ["INVALID_VERDICT"]
+        payload["detail"] = str(exc)
+        payload["inputs"]["verdict"] = file_ref(verdict_path)
+        return payload, unblock_state_transition(state, [], None)
+    payload["inputs"]["verdict"] = file_ref(verdict_path)
+    if not isinstance(verdict, dict) or verdict.get("schema") != VERDICT_SCHEMA:
+        payload["reasons"] = ["INVALID_VERDICT_SCHEMA"]
+        return payload, unblock_state_transition(state, [], None)
+    overall = verdict.get("overall_status")
+    payload["verdict_summary"] = {
+        "overall_status": overall,
+        "release_eligible": verdict.get("release_eligible"),
+        "run_id": verdict.get("run_id"),
+    }
+    if overall == "PASS":
+        payload["status"] = NOTHING_TO_UNBLOCK
+        findings = verdict.get("findings")
+        payload["findings_total"] = len(findings) if isinstance(findings, list) else 0
+        return payload, unblock_state_transition(state, [], None)
+    if overall not in ("FAIL", "BLOCKED"):
+        payload["reasons"] = ["UNUSABLE_VERDICT"]
+        payload["detail"] = f"unsupported overall_status {overall!r}"
+        return payload, unblock_state_transition(state, [], None)
+    findings = verdict.get("findings", [])
+    if not isinstance(findings, list):
+        payload["reasons"] = ["INVALID_FINDINGS"]
+        return payload, unblock_state_transition(state, [], None)
+
+    sig = verdict_signature(verdict)
+    payload["verdict_signature"] = sig
+    actions, total, classified = classify_blockers(verdict)
+    payload["findings_total"] = total
+    payload["findings_classified"] = classified
+    if not actions:
+        payload["reasons"] = ["NO_ACTIONABLE_FINDINGS"]
+        return payload, unblock_state_transition(state, [], sig)
+
+    for action in actions:
+        action_id = action["action_id"]
+        entry = state_unblock.get(action_id, {})
+        prior_attempts = entry.get("attempts", 0)
+        last_sig = entry.get("last_verdict_signature")
+        effective_attempts = 0 if (last_sig is not None and last_sig != sig) else prior_attempts
+        max_attempts = config["actions"].get(
+            action_id,
+            config["classes"].get(action["class"], config["max_attempts"]),
+        )
+        action["attempts"] = effective_attempts
+        action["max_attempts"] = max_attempts
+        action["attempt"] = None
+        action["reasons"] = []
+        if effective_attempts >= max_attempts:
+            action["eligible"] = False
+            action["status"] = EXHAUSTED
+            action["reasons"] = ["AXIS_BUDGET_EXHAUSTED"]
+        elif last_sig is not None and last_sig == sig:
+            action["eligible"] = False
+            action["status"] = EXHAUSTED
+            action["reasons"] = ["UNCHANGED_FAILURE"]
+        else:
+            action["eligible"] = True
+            action["status"] = READY
+            action["attempt"] = effective_attempts + 1
+    actions.sort(key=lambda action: (BLOCKER_CLASS_PRIORITY.index(action["class"]), action["action_id"]))
+    payload["actions"] = actions
+    payload["action_count"] = len(actions)
+    eligible_count = sum(1 for action in actions if action["eligible"])
+    payload["eligible_action_count"] = eligible_count
+    if eligible_count:
+        payload["status"] = READY
+        payload["reasons"] = []
+    else:
+        payload["status"] = EXHAUSTED
+        payload["reasons"] = sorted({reason for action in actions for reason in action["reasons"]})
+    return payload, unblock_state_transition(state, actions, sig)
+
+
+def exit_code_for_unblock(status: str) -> int:
+    return 0 if status in (READY, NOTHING_TO_UNBLOCK) else 1
+
+
 # ---------------------------------------------------------------------- CLI
 
 
@@ -646,7 +1077,8 @@ def main(argv: list[str] | None = None) -> int:
     common.add_argument("--scratch", type=Path, required=True,
                         help="caller-provided receipt/state directory; must be inside /fast/scratch")
     common.add_argument("--state", type=Path, default=None, help="improvement state JSON (missing = initial)")
-    common.add_argument("--config", type=Path, default=None, help="axis config JSON (default: built-in axes)")
+    common.add_argument("--config", type=Path, default=None,
+                        help="config JSON (axes for plan/evaluate/next; unblock bounds for unblock)")
 
     p_plan = sub.add_parser("plan", parents=[common], help="choose the next axis; no state transition")
     p_plan.add_argument("--verdict", type=Path, required=True, help="gate verdict JSON (ps3apk.gate.verdict.v1)")
@@ -661,10 +1093,25 @@ def main(argv: list[str] | None = None) -> int:
     p_next.add_argument("--candidate", type=Path, default=None)
     p_next.add_argument("--baseline", type=Path, default=None)
 
+    p_unblock = sub.add_parser("unblock", parents=[common],
+                               help="classify blocked verdict findings into bounded next actions")
+    p_unblock.add_argument("--verdict", type=Path, required=True,
+                           help="gate verdict JSON (ps3apk.gate.verdict.v1)")
+
     args = parser.parse_args(argv)
     try:
         scratch = check_scratch(args.scratch)
         state, state_ref = load_state(args.state)
+
+        if args.command == "unblock":
+            uconfig, uconfig_ref = load_unblock_config(args.config)
+            payload, state_after = build_unblock(args.verdict, state, state_ref, uconfig, uconfig_ref)
+            state_path, _ = emit_artifact(scratch, "state", state_after)
+            payload["state_after"] = {"path": str(state_path), "sha256": sha256_file(state_path)}
+            receipt_path, _ = emit_artifact(scratch, "unblock", payload)
+            stdout_payload(receipt_path, payload, state_after_path=state_path)
+            return exit_code_for_unblock(payload["status"])
+
         config, config_ref = load_config(args.config)
 
         if args.command == "plan":
