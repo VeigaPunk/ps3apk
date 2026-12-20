@@ -2,10 +2,13 @@ package com.armsx3;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Insets;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.os.Build;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowInsets;
 
 import java.util.HashMap;
 
@@ -63,6 +66,10 @@ public final class TouchOverlayView extends View {
 
     private int layoutWidth;
     private int layoutHeight;
+    private int insetLeft;
+    private int insetTop;
+    private int insetRight;
+    private int insetBottom;
     private float minDim;
     private float stickLX;
     private float stickLY;
@@ -117,17 +124,23 @@ public final class TouchOverlayView extends View {
         layoutWidth = w;
         layoutHeight = h;
         if (w <= 0 || h <= 0) return;
-        minDim = Math.min(w, h);
+        float safeL = insetLeft;
+        float safeT = insetTop;
+        float safeR = w - insetRight;
+        float safeB = h - insetBottom;
+        float safeW = Math.max(1f, safeR - safeL);
+        float safeH = Math.max(1f, safeB - safeT);
+        minDim = Math.min(safeW, safeH);
         float margin = minDim * 0.025f;
 
         stickRadius = minDim * 0.105f;
-        stickLX = w * 0.16f;
-        stickLY = h * 0.72f;
-        stickRX = w * 0.84f;
-        stickRY = h * 0.72f;
+        stickLX = safeL + safeW * 0.16f;
+        stickLY = safeT + safeH * 0.72f;
+        stickRX = safeL + safeW * 0.84f;
+        stickRY = safeT + safeH * 0.72f;
 
-        float dpadCx = w * 0.15f;
-        float dpadCy = h * 0.34f;
+        float dpadCx = safeL + safeW * 0.15f;
+        float dpadCy = safeT + safeH * 0.34f;
         float cell = minDim * 0.075f;
         rectUp.set(dpadCx - cell * 0.5f, dpadCy - cell * 1.5f,
                 dpadCx + cell * 0.5f, dpadCy - cell * 0.5f);
@@ -138,25 +151,26 @@ public final class TouchOverlayView extends View {
         rectRight.set(dpadCx + cell * 0.5f, dpadCy - cell * 0.5f,
                 dpadCx + cell * 1.5f, dpadCy + cell * 0.5f);
 
-        faceCx = w * 0.85f;
-        faceCy = h * 0.34f;
+        faceCx = safeL + safeW * 0.85f;
+        faceCy = safeT + safeH * 0.34f;
         faceOffset = minDim * 0.072f;
         faceRadius = minDim * 0.042f;
 
         float btnW = minDim * 0.11f;
         float btnH = minDim * 0.058f;
         float gap = minDim * 0.015f;
-        float leftEdge = w * 0.04f;
-        rectL2.set(leftEdge, margin, leftEdge + btnW, margin + btnH);
-        rectL1.set(leftEdge + btnW + gap, margin, leftEdge + 2f * btnW + gap, margin + btnH);
-        float rightEdge = w * 0.96f;
-        rectR2.set(rightEdge - btnW, margin, rightEdge, margin + btnH);
-        rectR1.set(rightEdge - 2f * btnW - gap, margin, rightEdge - btnW - gap, margin + btnH);
+        float top = safeT + margin;
+        float leftEdge = safeL + safeW * 0.04f;
+        rectL2.set(leftEdge, top, leftEdge + btnW, top + btnH);
+        rectL1.set(leftEdge + btnW + gap, top, leftEdge + 2f * btnW + gap, top + btnH);
+        float rightEdge = safeL + safeW * 0.96f;
+        rectR2.set(rightEdge - btnW, top, rightEdge, top + btnH);
+        rectR1.set(rightEdge - 2f * btnW - gap, top, rightEdge - btnW - gap, top + btnH);
 
         float smallW = minDim * 0.07f;
         float smallH = minDim * 0.048f;
-        float smallY = margin + minDim * 0.005f;
-        float cx = w * 0.5f;
+        float smallY = top + minDim * 0.005f;
+        float cx = safeL + safeW * 0.5f;
         float smallGap = smallW * 0.25f;
         rectPs.set(cx - smallW * 0.5f, smallY, cx + smallW * 0.5f, smallY + smallH);
         rectSelect.set(cx - smallW * 1.5f - smallGap, smallY,
@@ -169,6 +183,25 @@ public final class TouchOverlayView extends View {
         if (layoutWidth != getWidth() || layoutHeight != getHeight()) {
             updateLayout(getWidth(), getHeight());
         }
+    }
+
+    @Override
+    public WindowInsets onApplyWindowInsets(WindowInsets insets) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            Insets i = insets.getInsets(WindowInsets.Type.systemBars()
+                    | WindowInsets.Type.displayCutout());
+            insetLeft = i.left;
+            insetTop = i.top;
+            insetRight = i.right;
+            insetBottom = i.bottom;
+        } else {
+            insetLeft = insets.getSystemWindowInsetLeft();
+            insetTop = insets.getSystemWindowInsetTop();
+            insetRight = insets.getSystemWindowInsetRight();
+            insetBottom = insets.getSystemWindowInsetBottom();
+        }
+        updateLayout(getWidth(), getHeight());
+        return super.onApplyWindowInsets(insets);
     }
 
     @Override

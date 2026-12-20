@@ -823,6 +823,11 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             if (event.getAction() == KeyEvent.ACTION_UP && !event.isCanceled()) handleBack();
             return true;
         }
+        int keyCode = event.getKeyCode();
+        if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+                || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) {
+            return super.dispatchKeyEvent(event);
+        }
         if (!coreReady() || !gameSession) return super.dispatchKeyEvent(event);
         int action = event.getAction();
         if (action != KeyEvent.ACTION_DOWN && action != KeyEvent.ACTION_UP) return true;
