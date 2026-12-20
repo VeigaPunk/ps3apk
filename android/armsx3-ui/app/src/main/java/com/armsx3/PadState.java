@@ -1,11 +1,23 @@
 package com.armsx3;
 
+import android.os.SystemClock;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 
 import java.util.Arrays;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
+/**
+ * PS3 pad state for port 0: physical key/gamepad input merged with the touch overlay.
+ *
+ * Digital transitions are paced so a short press cannot land entirely between two guest pad
+ * polls. A press stays visible for at least TRANSITION_MIN_MS, then its release is visible for
+ * at least TRANSITION_MIN_MS before the next press, so rapid mashing arrives as distinct
+ * presses instead of one long hold (the same contract the old Compose shell enforced).
+ */
 public final class PadState {
     public static final int PORT = 0;
 
@@ -48,6 +60,17 @@ public final class PadState {
     private static final int TRIGGER_THRESHOLD = 128;
     private static final float STICK_DEADZONE = 0.08f;
     private static final float TRIGGER_DEADZONE = 0.05f;
+    private static final long TRANSITION_MIN_MS = 40L;
+    private static final int TRANSITION_MAX_PENDING = 8;
+    private static final long DRAIN_TICK_MS = 10L;
+
+    private static final int[] D1_MASKS = {
+            D1_SELECT, D1_L3, D1_R3, D1_START, D1_UP, D1_RIGHT, D1_DOWN, D1_LEFT, D1_PS
+    };
+    private static final int[] D2_MASKS = {
+            D2_L2, D2_R2, D2_L1, D2_R1, D2_TRIANGLE, D2_CIRCLE, D2_CROSS, D2_SQUARE
+    };
+    private static final int BIT_COUNT = 17;
 
     public interface Listener {
         void onPadUpdate(String source, int digital1, int digital2,
@@ -55,6 +78,7 @@ public final class PadState {
     }
 
     private final Listener listener;
+    private final ScheduledExecutorService scheduler;
 
     // physical source
     private int physButtons1;
@@ -80,7 +104,16 @@ public final class PadState {
     private boolean touchLeftActive;
     private boolean touchRightActive;
 
-    // last pushed merged state
+    // paced digital state (indices 0..8 are D1_MASKS, 9..16 are D2_MASKS)
+    private final boolean[] requested = new boolean[BIT_COUNT];
+    private final boolean[] visible = new boolean[BIT_COUNT];
+    private final long[] nextAt = new long[BIT_COUNT];
+    private final boolean[][] queue = new boolean[BIT_COUNT][TRANSITION_MAX_PENDING];
+    private final int[] qHead = new int[BIT_COUNT];
+    private final int[] qLen = new int[BIT_COUNT];
+    private boolean drainActive;
+
+    // last sent full state
     private int lastD1 = -1;
     private int lastD2 = -1;
     private int lastLx = -1;
@@ -91,6 +124,11 @@ public final class PadState {
 
     public PadState(Listener listener) {
         this.listener = listener;
+        this.scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "armsx3-pad-pacing");
+            t.setDaemon(true);
+            return t;
+        });
     }
 
     public synchronized void reset() {
@@ -108,9 +146,16 @@ public final class PadState {
         touchLx = touchLy = touchRx = touchRy = 128;
         touchLeftActive = false;
         touchRightActive = false;
+        for (int i = 0; i < BIT_COUNT; i++) {
+            requested[i] = false;
+            visible[i] = false;
+            nextAt[i] = 0L;
+            qHead[i] = 0;
+            qLen[i] = 0;
+        }
         lastD1 = lastD2 = lastLx = lastLy = lastRx = lastRy = -1;
         lastPressure = null;
-        push("reset");
+        sendPad("reset");
     }
 
     public synchronized boolean applyKeyEvent(KeyEvent event) {
@@ -248,6 +293,7 @@ public final class PadState {
     }
 
     private synchronized void push(String source) {
+        long now = SystemClock.uptimeMillis();
         int d1 = physButtons1 | physDpad | physHatDpad | touchD1;
         int l2 = Math.max(physL2, touchL2);
         int r2 = Math.max(physR2, touchR2);
@@ -255,19 +301,108 @@ public final class PadState {
         if (l2 >= TRIGGER_THRESHOLD) d2 |= D2_L2;
         if (r2 >= TRIGGER_THRESHOLD) d2 |= D2_R2;
 
+        for (int i = 0; i < D1_MASKS.length; i++) {
+            requestDigital(i, (d1 & D1_MASKS[i]) != 0, now);
+        }
+        for (int i = 0; i < D2_MASKS.length; i++) {
+            requestDigital(D1_MASKS.length + i, (d2 & D2_MASKS[i]) != 0, now);
+        }
+        sendPad(source);
+    }
+
+    private void requestDigital(int idx, boolean want, long now) {
+        if (requested[idx] == want) return;
+        requested[idx] = want;
+
+        if (qLen[idx] == 0 && now >= nextAt[idx]) {
+            nextAt[idx] = now + TRANSITION_MIN_MS;
+            visible[idx] = want;
+            return;
+        }
+
+        if (qLen[idx] >= TRANSITION_MAX_PENDING) {
+            // Never drop a release: losing a press costs one input, losing a release leaves
+            // the pad holding a button the user let go of.
+            if (!want) {
+                qLen[idx] = 0;
+                qHead[idx] = 0;
+                visible[idx] = false;
+                nextAt[idx] = now + TRANSITION_MIN_MS;
+            }
+            return;
+        }
+
+        int tail = (qHead[idx] + qLen[idx]) % TRANSITION_MAX_PENDING;
+        queue[idx][tail] = want;
+        qLen[idx]++;
+        ensureDrain(now);
+    }
+
+    private void ensureDrain(long now) {
+        if (drainActive) return;
+        drainActive = true;
+        long delay = DRAIN_TICK_MS;
+        try {
+            scheduler.schedule(this::drainTick, delay, TimeUnit.MILLISECONDS);
+        } catch (Throwable t) {
+            drainActive = false;
+        }
+    }
+
+    private synchronized void drainTick() {
+        long now = SystemClock.uptimeMillis();
+        boolean changed = false;
+        boolean remaining = false;
+        for (int i = 0; i < BIT_COUNT; i++) {
+            while (qLen[i] > 0 && now >= nextAt[i]) {
+                boolean v = queue[i][qHead[i]];
+                qHead[i] = (qHead[i] + 1) % TRANSITION_MAX_PENDING;
+                qLen[i]--;
+                if (visible[i] != v) {
+                    visible[i] = v;
+                    changed = true;
+                }
+                nextAt[i] = now + TRANSITION_MIN_MS;
+            }
+            if (qLen[i] > 0) remaining = true;
+        }
+        if (changed) sendPad("input");
+        if (remaining) {
+            try {
+                scheduler.schedule(this::drainTick, DRAIN_TICK_MS, TimeUnit.MILLISECONDS);
+            } catch (Throwable t) {
+                drainActive = false;
+            }
+        } else {
+            drainActive = false;
+        }
+    }
+
+    private void sendPad(String source) {
+        int d1 = 0;
+        int d2 = 0;
+        for (int i = 0; i < D1_MASKS.length; i++) {
+            if (visible[i]) d1 |= D1_MASKS[i];
+        }
+        for (int i = 0; i < D2_MASKS.length; i++) {
+            if (visible[D1_MASKS.length + i]) d2 |= D2_MASKS[i];
+        }
+
         int lx = touchLeftActive ? touchLx : physLx;
         int ly = touchLeftActive ? touchLy : physLy;
         int rx = touchRightActive ? touchRx : physRx;
         int ry = touchRightActive ? touchRy : physRy;
 
+        int l2 = Math.max(physL2, touchL2);
+        int r2 = Math.max(physR2, touchR2);
         int[] pressure = new int[PRESS_COUNT];
         pressure[PRESS_L2] = l2;
         pressure[PRESS_R2] = r2;
 
-        boolean stateChanged = d1 != lastD1 || d2 != lastD2 || lx != lastLx || ly != lastLy
+        boolean changed = d1 != lastD1 || d2 != lastD2 || lx != lastLx || ly != lastLy
                 || rx != lastRx || ry != lastRy;
         boolean pressureChanged = lastPressure == null || !Arrays.equals(pressure, lastPressure);
-        if (!stateChanged && !pressureChanged) return;
+        if (!changed && !pressureChanged) return;
 
         if (NativeBridge.load()) {
             if (pressureChanged) {

@@ -509,6 +509,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             emitSessionStart("ok", "");
             emitCoreBootEvent(true, "ok", "", col, colErr);
             attachSurfaceIfReady();
+            padState.reset();
             renderGames();
             updateFirmwareUi(isFirmwarePresent());
             updateDiagnostics();
@@ -786,7 +787,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         lastFrameMonoNs = now;
     }
 
-    private void onPadUpdate(String source, int d1, int d2, int lx, int ly, int rx, int ry) {
+    private synchronized void onPadUpdate(String source, int d1, int d2, int lx, int ly,
+            int rx, int ry) {
         boolean first = lastInputD1 < 0;
         boolean digitalChanged = d1 != lastInputD1 || d2 != lastInputD2;
         boolean motionChanged = lx != lastInputLx || ly != lastInputLy
