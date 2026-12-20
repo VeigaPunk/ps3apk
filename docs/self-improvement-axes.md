@@ -106,3 +106,39 @@ the RPCN social slice) — INFERENCE until a counter exists.
 - No fabricated evidence: a value the shell cannot know is not emitted.
 - No release claim is ever derived from a leanness win.
 - Every step has a command whose output is the proof.
+
+## Measured gate ladder for `G1.legal_fixture` (wave 3)
+
+Replayed through the real `run_gate.py` with synthetic-but-shaped events. Each step
+fixes exactly the previous failure:
+
+| Step | Bundle | Result |
+|---|---|---|
+| 01 | today's events | `FAIL CLIENT_ID_MISMATCH` — client_id must be `clientA`/`clientB` |
+| 02 | + clientA id | `FAIL LAUNCH_NOT_VIA_UI` — `boot` carries no `launch_origin` |
+| 03 | + `launch_origin: ui` | `FAIL MISSING_REQUIRED_EVENT` — no `fixture_state` |
+| 04 | + `fixture_state` | `FAIL UNCLEAN_EXIT` — `exit` carries no `clean` |
+| 05 | + `exit.clean: true` | `PASS` — documented detail string |
+| 06 | 05 minus TTY PASS line | `FAIL FIXTURE_TTY_NO_PASS` |
+
+Two ordering facts that cost the lane a probe each, both measured:
+`launch_origin` is read from the **first** `boot` event, and `fixture_state` is read
+from the **last** one (a later FAIL overrides an earlier PASS).
+
+Hard constraint found in `run_gate.py:553-564`: `manifest.firmware {version, sha256}`
+is a `FAIL` when absent, so **every** rung — G1 included — needs a declared firmware
+identity. A legal MIT fixture alone cannot satisfy the gate; the firmware is a Sony
+download the user must supply. That bounds what this host can ever prove.
+
+`PASS` in TTY is only honest from `rsxtimestamp` (its source prints `PASS` when
+`failures == 0 && gfx_exceptions == 0`); `threadtest` prints no such marker, so
+selecting it always yields `FIXTURE_TTY_NO_PASS`.
+
+## Verified size lever, withheld
+
+`--icf=all` on the core link measured **−3,487,168 B (−5.57%)** with exports
+unchanged (145 / 144 `_armsx3_`). Not adopted: ICF folds address-taken functions
+into one body, and this core resolves guest entry points and JIT tables by
+address, so a same-address assumption is exactly what a JIT-heavy build cannot
+afford unverified. It stays a measured, unadopted lever until a full legal-fixture
+run with firmware can prove guest execution on an ICF build.
