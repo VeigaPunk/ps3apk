@@ -1191,7 +1191,9 @@ VKGSRender::~VKGSRender()
 		vk::remove_framebuffers_with_image(m_vertical_stretch_rows->value);
 		m_vertical_stretch_rows.reset();
 	}
+#ifndef ARMSX3_NO_REMOTE_PLAY
 	remote_capture_release(true);
+#endif
 	m_stencil_mirror_sampler.reset();
 
 	// Queries

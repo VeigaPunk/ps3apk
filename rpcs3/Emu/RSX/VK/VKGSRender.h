@@ -24,7 +24,9 @@
 #include "Emu/RSX/RSXThread.h"
 #include "Emu/RSX/Host/RSXDMAWriter.h"
 #include "Emu/RSX/rsx_frame_dump.h"
+#ifndef ARMSX3_NO_REMOTE_PLAY
 #include "Emu/RSX/remote_capture.h"
+#endif
 #include <functional>
 #include <initializer_list>
 
@@ -436,6 +438,7 @@ private:
 	// picture runs past the window's top or bottom. Null until a stretch needs it.
 	std::unique_ptr<vk::viewable_image> m_vertical_stretch_rows;
 
+#ifndef ARMSX3_NO_REMOTE_PLAY
 	// ARMSX3 remote play (android/src/remote_play.cpp, Emu/RSX/remote_capture.h). Each captured frame is
 	// drawn on the GPU into a slot and marked done by a GPU-written sequence number; the app's video
 	// thread watches those numbers and takes finished frames itself, so the RSX thread records a few
@@ -473,6 +476,7 @@ private:
 	void remote_capture_record(vk::viewable_image* src, u32 width, u32 height, u32 max_size);
 	std::unique_ptr<remote_capture_hardware> remote_capture_create_hardware(u32 width, u32 height);
 	void remote_capture_release(bool device_idle);
+#endif
 
 	// Vertex layout
 	rsx::vertex_input_layout m_vertex_layout;

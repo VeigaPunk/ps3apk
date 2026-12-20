@@ -26,7 +26,13 @@ set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 UI="$HERE/armsx3-ui"
 : "${OUT_DIR:=$HOME/Downloads}"
-: "${ANDROID_HOME:=$HOME/Library/Android/sdk}"
+if [ -z "${ANDROID_HOME:-}" ]; then
+	for _sdk in "$HOME/Android/Sdk" "$HOME/Library/Android/sdk"; do
+		if [ -d "$_sdk" ]; then ANDROID_HOME="$_sdk"; break; fi
+	done
+fi
+: "${ANDROID_HOME:=$HOME/Android/Sdk}"
+: "${NDK_VERSION:=29.0.14206865}"
 
 MIN_SDK="${PLAY_MIN_SDK:-30}"
 
@@ -40,6 +46,14 @@ if [ -z "${JAVA_HOME:-}" ]; then
 	do
 		[ -x "$candidate/bin/java" ] && { export JAVA_HOME="$candidate"; break; }
 	done
+fi
+if [ -z "${JAVA_HOME:-}" ] && command -v java >/dev/null 2>&1; then
+	_java="$(command -v java)"
+	if command -v readlink >/dev/null 2>&1; then
+		_java="$(readlink -f "$_java" 2>/dev/null || printf '%s\n' "$_java")"
+	fi
+	JAVA_HOME="$(cd "$(dirname "$_java")/.." && pwd)"
+	export JAVA_HOME
 fi
 [ -n "${JAVA_HOME:-}" ] || { echo "FAIL: no JDK found; set JAVA_HOME" >&2; exit 1; }
 export PATH="$JAVA_HOME/bin:$PATH"
@@ -88,9 +102,17 @@ if [ ! -f "$CORE_SRC" ]; then
 	exit 1
 fi
 
-NDK_DIR="$(ls -d "$ANDROID_HOME/ndk/"*/ 2>/dev/null | sort -V | tail -1)"
-STRIP="${NDK_DIR}toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-strip"
-[ -x "$STRIP" ] || { echo "FAIL: llvm-strip not found under $ANDROID_HOME/ndk" >&2; exit 1; }
+NDK_DIR="$ANDROID_HOME/ndk/$NDK_VERSION"
+[ -d "$NDK_DIR" ] || { echo "FAIL: NDK not found: $NDK_DIR" >&2; exit 1; }
+LLVM_BIN=""
+for _dir in "$NDK_DIR"/toolchains/llvm/prebuilt/*/bin; do
+	if [ -x "$_dir/llvm-strip" ] && [ -x "$_dir/llvm-readelf" ]; then
+		LLVM_BIN="$_dir"
+		break
+	fi
+done
+[ -n "$LLVM_BIN" ] || { echo "FAIL: llvm-strip/llvm-readelf not found under $NDK_DIR" >&2; exit 1; }
+STRIP="$LLVM_BIN/llvm-strip"
 
 # Same reason as build-variants.sh: cmake only regenerates this at configure time.
 bash "$HERE/stamp-git-version.sh"
@@ -99,7 +121,7 @@ echo "==> Staging the legacy core"
 mkdir -p "$JNI"
 # Never a recording build's core: its profile counters slow every user down. Captured, then
 # matched without a pipe: under pipefail a `| grep -q` check can pass on a hit.
-CORE_SECTIONS="$("${NDK_DIR}toolchains/llvm/prebuilt/darwin-x86_64/bin/llvm-readelf" -S "$CORE_SRC")"
+CORE_SECTIONS="$("$LLVM_BIN/llvm-readelf" -S "$CORE_SRC")"
 if [[ "$CORE_SECTIONS" == *__llvm_prf_cnts* ]]; then
 	echo "FAIL: the legacy core is a PGO recording build (ARMSX3_PGO=generate). Rebuild it without." >&2
 	exit 1
