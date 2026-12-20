@@ -1023,7 +1023,7 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
             @Override
             public View getDropDownView(int position, View convertView, ViewGroup parent) {
                 TextView v = (TextView) super.getDropDownView(position, convertView, parent);
-                v.setTextColor(Color.WHITE);
+                v.setTextColor(Color.BLACK);
                 return v;
             }
         };
@@ -1084,8 +1084,8 @@ public final class MainActivity extends Activity implements SurfaceHolder.Callba
         e.setHint(hint);
         e.setInputType(inputType);
         e.setSingleLine(true);
-        e.setTextColor(Color.WHITE);
-        e.setHintTextColor(Color.rgb(150, 160, 170));
+        e.setTextColor(Color.BLACK);
+        e.setHintTextColor(Color.rgb(90, 100, 110));
         return e;
     }
 
