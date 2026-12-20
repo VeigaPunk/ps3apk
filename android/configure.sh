@@ -68,6 +68,8 @@ exec "$CM/cmake" -S "$ROOT" -B "$BUILD_DIR" -G Ninja \
   -DUSE_SYSTEM_CUBEB=OFF \
   -DUSE_SYSTEM_VULKAN_MEMORY_ALLOCATOR=OFF \
   -DUSE_SYSTEM_OPENAL=OFF \
+  -DUSE_SYSTEM_FAUDIO=OFF \
+  -DUSE_SYSTEM_MVK=OFF \
   `# required backends: Vulkan RSX, LLVM JIT, RPCN/sys_net, audio and pad support` \
   -DUSE_VULKAN=ON \
   `# desktop-only features` \

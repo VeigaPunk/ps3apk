@@ -1811,21 +1811,26 @@ def build_invariants(repo, cfg, eff, sm, matrix, remote_play):
         [e for r in missing_refs for e in refs[r][:3]],
         severity="warning")
 
-    # 11. README "configuring does not download anything else" vs protobuf Abseil FetchContent
+    # 11. protobuf Abseil FetchContent vs README documentation of the pin/offline override
     absl_decl = repo.first("3rdparty/protobuf/CMakeLists.txt", r"FetchContent_Declare\s*\(\s*absl\b")
     absl_pin = repo.first("3rdparty/protobuf/CMakeLists.txt",
                           r"GIT_TAG\s+76bb24329e8bf5f39704eb10d21b9a80befa7c81")
-    readme_no_dl = repo.first("README.md", r"configuring does not download anything else",
-                              comment_prefixes=())
-    absl_problem = bool(absl_decl) and not is_on(eff.get("USE_SYSTEM_PROTOBUF", {}).get("value"))
+    readme_absl = repo.first("README.md", r"76bb24329e8bf5f39704eb10d21b9a80befa7c81",
+                             comment_prefixes=())
+    readme_offline = repo.first("README.md", r"FETCHCONTENT_SOURCE_DIR_ABSL",
+                                comment_prefixes=())
+    absl_fetch = bool(absl_decl) and not is_on(eff.get("USE_SYSTEM_PROTOBUF", {}).get("value"))
+    absl_undocumented = absl_fetch and not (readme_absl and readme_offline)
     add("WARN-CONFIGURE-NETWORK",
-        'README "configuring does not download anything else" matches configure-time FetchContent',
-        not absl_problem,
-        ("protobuf CMake declares FetchContent for Abseil (pinned 76bb243...) when "
-         "USE_SYSTEM_PROTOBUF=OFF and no target absl::strings exists; configure downloads Absl "
-         "unless -DFETCHCONTENT_SOURCE_DIR_ABSL=<checkout> is passed. README's blanket 'no download' "
-         "claim needs qualification." if absl_problem else "no unguarded configure-time fetch found"),
-        [readme_no_dl, absl_decl, absl_pin,
+        "configure-time Abseil FetchContent is pinned and documented in README",
+        not absl_undocumented,
+        ("protobuf CMake declares FetchContent for Abseil when USE_SYSTEM_PROTOBUF=OFF; "
+         "README must document the pinned commit and -DFETCHCONTENT_SOURCE_DIR_ABSL offline override."
+         if absl_undocumented else
+         "protobuf CMake declares FetchContent for Abseil (pinned 76bb243...) when "
+         "USE_SYSTEM_PROTOBUF=OFF; README documents the pin and the "
+         "-DFETCHCONTENT_SOURCE_DIR_ABSL=<checkout> offline path"),
+        [readme_absl, readme_offline, absl_decl, absl_pin,
          repo.first("3rdparty/protobuf/CMakeLists.txt", r"^\s*if\s*\(\s*NOT\s+TARGET\s+absl::strings\s*\)"),
          conf_ev(cfg, "USE_SYSTEM_PROTOBUF")],
         severity="warning")
@@ -2643,11 +2648,12 @@ def build_licenses(repo, cfg, eff, matrix, sm, shell_root):
          "76bb24329e8bf5f39704eb10d21b9a80befa7c81 when no target absl::strings exists and "
          "USE_SYSTEM_PROTOBUF=OFF; LICENSE JSON lists Abseil Apache-2.0.",
          "Configure performs a network fetch from GitHub unless -DFETCHCONTENT_SOURCE_DIR_ABSL is "
-         "supplied; contradicts README 'configuring does not download anything else'. The commit "
+         "supplied; README documents the pinned commit and the offline override. The commit "
          "pin fixes provenance but Apache-2.0/GPLv2 compatibility remains in RISK-APACHE2-GPLV2.",
          [repo.first("3rdparty/protobuf/CMakeLists.txt", r"FetchContent_Declare\s*\(\s*absl\b"),
           repo.first("3rdparty/protobuf/CMakeLists.txt", r"GIT_TAG\s+76bb24329e8bf5f39704eb10d21b9a80befa7c81"),
-          repo.first("README.md", r"configuring does not download anything else", comment_prefixes=())],
+          repo.first("README.md", r"76bb24329e8bf5f39704eb10d21b9a80befa7c81", comment_prefixes=()),
+          repo.first("README.md", r"FETCHCONTENT_SOURCE_DIR_ABSL", comment_prefixes=())],
          "Pin via FETCHCONTENT_SOURCE_DIR_ABSL or bundle; update README wording; add Abseil source "
          "licence text to notices.")
 
