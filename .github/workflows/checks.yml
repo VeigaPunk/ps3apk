@@ -1,0 +1,82 @@
+# The checks of README "Verification" that need no device, native build or submodule.
+# They run on every branch, so renaming or replacing the default branch cannot switch them off.
+name: Checks
+
+on:
+  push:
+    branches:
+      - '**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    name: Host checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # tools/evolve confines its state to /fast/scratch by design, and its tests run there.
+      - name: Create the scratch directory
+        run: sudo install -d -o "$USER" /fast/scratch
+
+      - name: Forbidden-content audit
+        run: python3 tools/audit/scan_forbidden.py --root .
+
+      - name: Dependency manifest against .gitmodules and gitlinks
+        run: bash tools/deps/manifests/verify-pins.sh --manifest-only
+
+      # Regenerating the snapshot needs the submodules checked out, so a stale one only warns.
+      - name: Dependency audit snapshot
+        run: |
+          python3 tools/deps/audit/audit.py --check tools/deps/audit/audit-lead.json ||
+            echo "::warning file=tools/deps/audit/audit-lead.json::the audit snapshot does not match its inputs"
+
+      - name: Python tests
+        run: |
+          python3 -m unittest discover -s tools -p 'test_ps3apk_cli.py'
+          for suite in tools/audit tools/deps/audit tools/gate tools/evolve scripts/release fixtures; do
+            echo "== $suite"
+            python3 -m unittest discover -s "$suite" -p 'test_*.py'
+          done
+
+      - name: Fixture manifest
+        run: python3 fixtures/check_fixtures.py --manifest fixtures/legal/psl1ght_fc534dab.json
+
+      - name: Network lab
+        run: python3 tools/netlab/runner/run_netlab.py
+
+      - name: ARM64 host tests
+        run: |
+          bash tests/arm64/unit/run.sh
+          python3 tests/arm64/integration/check_publication_order.py
+
+      - name: DualSense USB parser tests
+        run: |
+          platform="$ANDROID_HOME/platforms/android-36/android.jar"
+          [[ -f "$platform" ]] || "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36"
+          mkdir -p build/ds5-usb-test
+          src=android/armsx3-ui/app/src/main/java/com/armsx3
+          javac -cp "$platform" -d build/ds5-usb-test \
+            "$src/PadState.java" "$src/NativeBridge.java" "$src/DualSenseUsb.java" \
+            tests/java/com/armsx3/DualSenseUsbParserTest.java
+          java -cp "build/ds5-usb-test:$platform" com.armsx3.DualSenseUsbParserTest

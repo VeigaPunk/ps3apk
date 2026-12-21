@@ -1,0 +1,6 @@
+# rpcs3.yml is inherited from RPCS3 and kept byte-identical so upstream syncs stay clean.
+paths:
+  .github/workflows/rpcs3.yml:
+    ignore:
+      - 'SC2086:info:3:6:'
+      - 'SC2034:warning:3:1: COMM_HASH appears unused'
