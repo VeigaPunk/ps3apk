@@ -155,12 +155,12 @@ Output is written deterministically as
  shape `{"axis": "leanness", "metrics": {...}}` containing exactly the nine
  metrics listed above (finite int/float values, no booleans, no extra keys).
  No output file is written when any validation fails.
-+
-+The output covers the nine leanness/guard metrics only. Merge its `metrics`
-+object with the six sustained-performance metrics (`mean_fps`, `p99_frame_ms`,
-+`pct_over_33_3ms`, `input_to_photon_p95_ms`, `thermal_drift_pct`, `duration_s`)
-+to form a full 15-metric baseline, or copy its `metrics` into a candidate and
-+set `axis` to the axis being evaluated.
+
+The output covers the nine leanness/guard metrics only. Merge its `metrics`
+object with the six sustained-performance metrics (`mean_fps`, `p99_frame_ms`,
+`pct_over_33_3ms`, `input_to_photon_p95_ms`, `thermal_drift_pct`, `duration_s`)
+to form a full 15-metric baseline, or copy its `metrics` into a candidate and
+set `axis` to the axis being evaluated.
 
 Evidence rules:
 
@@ -195,11 +195,14 @@ Evidence rules:
   groups. `release_eligible` must be a boolean and is emitted as int `0`/`1`.
 - Audit freshness: `audit.meta` must be an object with a string `root` and a
   non-empty `input_sha256` object. Every listed input is re-hashed relative
-  to `root`; a missing file or hash mismatch fails with the stale input name.
+  to `root`, which itself is relative to the audit JSON's directory when it is
+  not absolute; a missing file or hash mismatch fails with the stale input name.
   `meta.generated_at` and `meta.git_head` are not checked. If inputs changed,
   regenerate the committed audit (for example
-  `python3 tools/deps/audit/audit.py --root . --json tools/deps/audit/audit-lead.json --quiet`);
-  the currently committed copy's hashes may be stale.
+  `python3 tools/deps/audit/audit.py --root . --json tools/deps/audit/audit-lead.json --quiet`,
+  with the required submodules checked out);
+  `python3 tools/deps/audit/audit.py --check tools/deps/audit/audit-lead.json`
+  lists the inputs that changed since.
 
 Exit codes: `0` on success; `2` on missing or invalid evidence, unreadable
 paths, malformed JSON/ELF/zip data, or CLI argument errors, with a concise

@@ -4,6 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from ps3apk_cli import scratch_dir  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import run_netlab  # noqa: E402
 
@@ -63,7 +65,7 @@ class ConformanceValidationTests(unittest.TestCase):
 
 class GateEventsTests(unittest.TestCase):
     def test_schema_and_sensitive_field_guard(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(dir=scratch_dir("tests")) as tmp:
             path = Path(tmp) / "gate_events.jsonl"
             events = run_netlab.GateEvents(path, "sess", "client")
             events.emit("net", scope="local_fixture", status="pass")

@@ -27,7 +27,6 @@ touching the filesystem.
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import io
 import ipaddress
@@ -41,7 +40,11 @@ import tempfile
 import threading
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Optional, TextIO
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from ps3apk_cli import StrictArgumentParser  # noqa: E402
 
 SCHEMA_LOG = "ps3apk.netlab.fixture.log.v1"
 SCHEMA_READINESS = "ps3apk.netlab.fixture.readiness.v1"
@@ -820,13 +823,14 @@ def run_self_test() -> int:
                     pass
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+def build_parser() -> StrictArgumentParser:
+    parser = StrictArgumentParser(
         description="Loopback-only deterministic TCP/UDP/DNS network fixture for the PS3 Android network lab.",
         epilog=(
             "Readiness JSON is written atomically to --ready-file and includes host, "
             "tcp_port, udp_port, dns_port.  The file is removed on clean exit."
         ),
+        repeatable=("--answer",),
     )
     parser.add_argument("--host", "--bind", dest="host", default=DEFAULT_HOST, help="loopback IPv4 bind address (default: 127.0.0.1)")
     parser.add_argument("--tcp-port", type=int, default=0, help="TCP port; 0 lets the OS choose (default: 0)")

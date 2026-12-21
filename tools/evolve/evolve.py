@@ -24,13 +24,17 @@ immutable receipt conflict).
 """
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import math
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ps3apk_cli import StrictArgumentParser  # noqa: E402
 
 VERDICT_SCHEMA = "ps3apk.gate.verdict.v1"
 PLAN_SCHEMA = "ps3apk.evolve.plan.v1"
@@ -286,14 +290,22 @@ def check_scratch(scratch: Path) -> Path:
 def write_immutable(path: Path, payload: bytes) -> bool:
     """Write once; return True if written, False if identical bytes existed."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
     try:
-        with path.open("xb") as fh:
+        with os.fdopen(fd, "wb") as fh:
             fh.write(payload)
+        try:
+            os.link(tmp_name, path)
+        except FileExistsError:
+            if path.read_bytes() != payload:
+                raise EvolveError(f"immutable artifact conflict at {path}: existing bytes differ")
+            return False
         return True
-    except FileExistsError:
-        if path.read_bytes() != payload:
-            raise EvolveError(f"immutable artifact conflict at {path}: existing bytes differ")
-        return False
+    finally:
+        try:
+            os.unlink(tmp_name)
+        except FileNotFoundError:
+            pass
 
 
 def emit_artifact(scratch: Path, kind: str, payload: dict) -> tuple[Path, bool]:
@@ -1241,10 +1253,10 @@ def exit_code_for(status: str) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="PS3APK local idempotent improvement kernel (stdlib only)")
+    parser = StrictArgumentParser(description="PS3APK local idempotent improvement kernel (stdlib only)")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    common = argparse.ArgumentParser(add_help=False)
+    common = StrictArgumentParser(add_help=False)
     common.add_argument("--scratch", type=Path, required=True,
                         help="caller-provided receipt/state directory; must be inside /fast/scratch")
     common.add_argument("--state", type=Path, default=None, help="improvement state JSON (missing = initial)")

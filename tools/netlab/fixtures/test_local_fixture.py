@@ -2,7 +2,8 @@
 """Deterministic tests for tools/netlab/fixtures/local_fixture.py.
 
 No fixed ports and no external network access are used.  Scratch files live
-under PS3APK_NETLAB_SCRATCH or /fast/scratch/ps3-android-tower/<lane>.
+under PS3APK_NETLAB_SCRATCH when set, else ps3apk_cli.scratch_dir("netlab")
+($TMPDIR/netlab or <repo>/build/netlab).
 """
 
 from __future__ import annotations
@@ -24,6 +25,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from ps3apk_cli import scratch_dir  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import local_fixture  # noqa: E402
 
@@ -35,12 +38,7 @@ def scratch_root() -> str:
     if env:
         os.makedirs(env, exist_ok=True)
         return env
-    base = "/fast/scratch/ps3-android-tower"
-    if os.path.isdir(base):
-        lane = os.path.join(base, "NetFallback.NetlabFixturesWorker")
-        os.makedirs(lane, exist_ok=True)
-        return lane
-    return tempfile.gettempdir()
+    return str(scratch_dir("netlab"))
 
 
 def wait_readiness(proc: subprocess.Popen[str], ready_path: Path, timeout: float = 5.0) -> dict:

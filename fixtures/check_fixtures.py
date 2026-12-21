@@ -10,7 +10,6 @@ Exit codes: 0 = valid, 1 = validation failed, 2 = usage error.
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import os
@@ -18,6 +17,9 @@ import re
 import sys
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from ps3apk_cli import StrictArgumentParser  # noqa: E402
 
 SCHEMA_VERSION = 1
 SET_ID = "psl1ght-fc534dab-mit-clean"
@@ -635,8 +637,8 @@ def check(
     return errors
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+def build_parser() -> StrictArgumentParser:
+    parser = StrictArgumentParser(
         description=(
             "Validate the MIT-clean PSL1GHT fixture manifest and repository hygiene."
         )

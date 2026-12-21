@@ -13,6 +13,9 @@ import unittest
 import zipfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ps3apk_cli import scratch_dir  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 EVOLVE = HERE / "evolve.py"
 COLLECT = HERE / "collect_metrics.py"
@@ -992,6 +995,15 @@ class CollectorTest(unittest.TestCase):
         self.assertNotEqual(proc.returncode, 0)
         self.assertFalse(out.exists())
 
+    def test_relative_audit_root_is_relative_to_the_report(self) -> None:
+        doc = json.loads(self.audit.read_text(encoding="utf-8"))
+        doc["meta"]["root"] = f"../{self.audit_root.name}"
+        report = self.tmp / "reports" / "audit.json"
+        write_json(report, doc)
+        out = self.tmp / "relative-root-out.json"
+        proc = self.run_collector(out, audit=report)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
     def test_stale_audit_refused_without_output(self) -> None:
         self.hashed_input.write_text("cmake_minimum_required(VERSION 3.25)\n", encoding="utf-8")
         out = self.tmp / "stale-audit-out.json"
@@ -1004,7 +1016,7 @@ class ArtifactOnlyGuardTest(unittest.TestCase):
     """A leanness win must never move a gate guard or claim release."""
 
     def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp(prefix="evolve-guard-"))
+        self.tmp = Path(tempfile.mkdtemp(prefix="evolve-guard-", dir=scratch_dir("tests")))
         self.scratch = self.tmp / "scratch"
         self.scratch.mkdir()
         self.verdict = self.tmp / "verdict.json"

@@ -5,12 +5,13 @@ Only starts loopback fixtures, compiles standalone policy/protocol tests, runs
 Python fixture/title unittests, and drives local title conformance probes. It
 never talks to official game/PSN/RPCN endpoints, never creates accounts, and
 never touches adb/emulator instances. All scratch state stays under the
-configured scratch directory (default /fast/scratch/ps3-android-tower/netlab).
+configured scratch directory (--scratch-root; default $PS3APK_NETLAB_SCRATCH,
+else $TMPDIR/netlab or <repo>/build/netlab).
 """
 
 from __future__ import annotations
 
-import argparse
+import contextlib
 import json
 import os
 import shlex
@@ -21,6 +22,9 @@ import sys
 import time
 from pathlib import Path
 from typing import Any
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from ps3apk_cli import StrictArgumentParser, scratch_dir, write_atomic  # noqa: E402
 
 ALLOWED_EVENTS = {
     "session_start",
@@ -491,20 +495,17 @@ def run_fixture_end_to_end(
     return summary
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[3])
-    parser.add_argument("--scratch-root", type=Path, default=Path("/fast/scratch/ps3-android-tower/netlab"))
-    parser.add_argument("--session-id", default="netlab-local")
-    parser.add_argument("--client-id", default="local-runner")
-    parser.add_argument("--skip-np", action="store_true", help="skip rpcs3/Emu/NP/tests standalone tests")
-    parser.add_argument("--skip-fixtures", action="store_true")
-    parser.add_argument("--skip-titles", action="store_true")
-    parser.add_argument("--fixture-duration", type=float, default=30.0)
-    args = parser.parse_args()
+def scratch_root(args) -> Path:
+    if args.scratch_root is not None:
+        return args.scratch_root
+    if os.environ.get("PS3APK_NETLAB_SCRATCH"):
+        return Path(os.environ["PS3APK_NETLAB_SCRATCH"])
+    return scratch_dir("netlab")
 
+
+def run(args) -> dict[str, Any]:
     repo_root = args.repo_root.resolve()
-    run_dir = args.scratch_root.resolve() / "run"
+    run_dir = scratch_root(args).resolve() / "run"
     run_dir.mkdir(parents=True, exist_ok=True)
 
     events_path = run_dir / "gate_events.jsonl"
@@ -553,7 +554,7 @@ def main() -> int:
         "official_backend_contacted": False,
         "live_claim": False,
     }
-    (run_dir / "summary.json").write_text(json.dumps(summary, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    write_atomic(run_dir / "summary.json", json.dumps(summary, indent=2, sort_keys=True) + "\n")
     events.emit("exit", scope="local_fixture", status=status, failures=len(failures), duration_ms=duration_ms)
 
     print(f"== netlab summary: {status} ({duration_ms} ms)", flush=True)
@@ -562,7 +563,37 @@ def main() -> int:
             print(f"FAIL: {failure}", flush=True)
     print(f"events: {events_path}", flush=True)
     print(f"summary: {run_dir / 'summary.json'}", flush=True)
-    return 0 if not failures else 1
+    return summary
+
+
+def main() -> int:
+    parser = StrictArgumentParser(description=__doc__)
+    parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[3])
+    parser.add_argument(
+        "--scratch-root",
+        type=Path,
+        default=None,
+        help="scratch root (default: $PS3APK_NETLAB_SCRATCH, else $TMPDIR/netlab or <repo>/build/netlab)",
+    )
+    parser.add_argument("--session-id", default="netlab-local")
+    parser.add_argument("--client-id", default="local-runner")
+    parser.add_argument("--skip-np", action="store_true", help="skip rpcs3/Emu/NP/tests standalone tests")
+    parser.add_argument("--skip-fixtures", action="store_true")
+    parser.add_argument("--skip-titles", action="store_true")
+    parser.add_argument("--fixture-duration", type=float, default=30.0)
+    parser.add_argument(
+        "--json",
+        action="store_true",
+        help="emit only the summary JSON on stdout; human-readable lines go to stderr",
+    )
+    args = parser.parse_args()
+
+    if not args.json:
+        return 0 if run(args)["status"] == "pass" else 1
+    with contextlib.redirect_stdout(sys.stderr):
+        summary = run(args)
+    print(json.dumps(summary, indent=2, sort_keys=True))
+    return 0 if summary["status"] == "pass" else 1
 
 
 if __name__ == "__main__":

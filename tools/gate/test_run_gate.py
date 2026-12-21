@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import shutil
 import struct
 import subprocess
@@ -12,6 +11,9 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ps3apk_cli import scratch_dir  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 RUN_GATE = HERE / "run_gate.py"
@@ -391,8 +393,7 @@ def build_bundle(root: Path) -> None:
 class GateRunnerTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        tmp_env = os.environ.get("TMPDIR")
-        cls._base_tmp = tempfile.TemporaryDirectory(prefix="gate-test-base-", dir=tmp_env)
+        cls._base_tmp = tempfile.TemporaryDirectory(prefix="gate-test-base-", dir=scratch_dir("tests"))
         cls.base = Path(cls._base_tmp.name) / "evidence"
         build_bundle(cls.base)
 
@@ -401,8 +402,7 @@ class GateRunnerTest(unittest.TestCase):
         cls._base_tmp.cleanup()
 
     def make_case(self) -> tuple[tempfile.TemporaryDirectory, Path, Path]:
-        tmp_env = os.environ.get("TMPDIR")
-        td = tempfile.TemporaryDirectory(prefix="gate-test-case-", dir=tmp_env)
+        td = tempfile.TemporaryDirectory(prefix="gate-test-case-", dir=scratch_dir("tests"))
         root = Path(td.name)
         evidence = root / "evidence"
         shutil.copytree(self.base, evidence)

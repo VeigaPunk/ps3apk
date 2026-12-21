@@ -4,6 +4,8 @@
 # Usage: tests/arm64/unit/run.sh
 # Header root defaults to <repo>/rpcs3 and can be overridden with SPU_HEADER_ROOT
 # (either a directory containing Emu/Cell/... or one containing rpcs3/Emu/Cell/...).
+# Build directory defaults to ${TMPDIR:-<repo>/build}/arm64-unit and can be
+# overridden with ARM64_UNIT_WORK_DIR.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,7 +25,7 @@ fi
 
 CXX="${CXX:-g++}"
 CXXFLAGS=(-std=c++20 -O2 -Wall -Wextra -pthread)
-BUILD_ROOT="/fast/scratch/arm64-w2"
+BUILD_ROOT="${ARM64_UNIT_WORK_DIR:-${TMPDIR:-$ROOT/build}/arm64-unit}"
 mkdir -p "$BUILD_ROOT"
 BUILD_DIR="$(mktemp -d "$BUILD_ROOT/unit.XXXXXX")"
 trap 'rm -rf "$BUILD_DIR"' EXIT

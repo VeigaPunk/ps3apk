@@ -6,7 +6,6 @@ verdict JSON, cold-start evidence) and writes one leanness metrics JSON file.
 No discovery, subprocess, network, or wall-clock access.
 """
 
-import argparse
 import hashlib
 import json
 import math
@@ -16,6 +15,9 @@ import struct
 import sys
 import zipfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ps3apk_cli import StrictArgumentParser, write_atomic  # noqa: E402
 
 AXIS_ID = "apk_size"
 AUDIT_SCHEMA = "armsx3-deps-audit/1"
@@ -308,7 +310,8 @@ def load_audit(audit_path: Path):
     input_sha256 = meta.get("input_sha256")
     if not isinstance(input_sha256, dict) or not input_sha256:
         fail("audit.meta.input_sha256 must be a non-empty object")
-    root_path = Path(root)
+    # A relative root is relative to the report, so a committed report fits any checkout.
+    root_path = audit_path.resolve().parent / root
     for rel in sorted(input_sha256):
         want = input_sha256[rel]
         if not isinstance(rel, str) or not isinstance(want, str) or not want:
@@ -541,13 +544,13 @@ def collect(args) -> dict:
 def write_output(out_path: Path, payload: dict) -> None:
     text = json.dumps(payload, indent=2, sort_keys=True, allow_nan=False) + "\n"
     try:
-        out_path.write_text(text, encoding="utf-8")
+        write_atomic(out_path, text)
     except OSError as exc:
         fail(f"cannot write output {out_path}: {exc}")
 
 
 def parse_args(argv):
-    parser = argparse.ArgumentParser(
+    parser = StrictArgumentParser(
         description=(
             "Collect deterministic PS3APK leanness metrics from explicit "
             "evidence paths."

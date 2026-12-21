@@ -19,7 +19,6 @@ all local transport probes pass.
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import os
@@ -39,7 +38,11 @@ from typing import Any, Optional
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
+_TOOLS_DIR = Path(__file__).resolve().parents[2]
+if str(_TOOLS_DIR) not in sys.path:
+    sys.path.insert(0, str(_TOOLS_DIR))
 
+from ps3apk_cli import StrictArgumentParser, scratch_dir  # noqa: E402
 from tools.netlab.fixtures.local_fixture import (  # noqa: E402
     DNS_CLASS_IN,
     DNS_TYPE_A,
@@ -122,12 +125,7 @@ def _scratch_root() -> str:
     if env:
         os.makedirs(env, exist_ok=True)
         return env
-    base = "/fast/scratch/ps3-android-tower"
-    if os.path.isdir(base):
-        lane = os.path.join(base, "NetFallback.NetlabFixturesWorker")
-        os.makedirs(lane, exist_ok=True)
-        return lane
-    return tempfile.gettempdir()
+    return str(scratch_dir("netlab"))
 
 
 def _display_path(path: Path) -> str:
@@ -1174,8 +1172,8 @@ def run_conformance(
             shutil.rmtree(auto_work, ignore_errors=True)
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+def build_parser() -> StrictArgumentParser:
+    parser = StrictArgumentParser(
         description="Staged local-only conformance probes for MW2/BO1 network lab profiles.",
         epilog=(
             "Exit status is 0 only when title profile validation and all local transport "

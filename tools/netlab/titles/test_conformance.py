@@ -20,6 +20,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from ps3apk_cli import scratch_dir  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import conformance  # noqa: E402
 
@@ -53,12 +55,7 @@ def scratch_root() -> str:
     if env:
         os.makedirs(env, exist_ok=True)
         return env
-    base = "/fast/scratch/ps3-android-tower"
-    if os.path.isdir(base):
-        lane = os.path.join(base, "NetFallback.NetlabFixturesWorker")
-        os.makedirs(lane, exist_ok=True)
-        return lane
-    return tempfile.gettempdir()
+    return str(scratch_dir("netlab"))
 
 
 def new_scratch(prefix: str) -> Path:

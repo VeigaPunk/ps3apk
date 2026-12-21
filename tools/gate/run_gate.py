@@ -8,7 +8,6 @@ PREFLIGHT_ONLY and can never satisfy acceptance or physical thresholds.
 """
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import math
@@ -16,6 +15,9 @@ import re
 import struct
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ps3apk_cli import StrictArgumentParser, write_atomic  # noqa: E402
 
 SPEC_PATH = Path(__file__).resolve().parent / "gate_spec.json"
 
@@ -1465,8 +1467,8 @@ def evaluate_bundle(evidence: Path, apk: Path | None = None) -> dict:
     return ev.evaluate()
 
 
-def build_arg_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Executable Godspeed quality gate for PS3APK")
+def build_arg_parser() -> StrictArgumentParser:
+    parser = StrictArgumentParser(description="Executable Godspeed quality gate for PS3APK")
     parser.add_argument("--evidence", required=True, type=Path, help="evidence/<run_id> bundle directory")
     parser.add_argument("--apk", type=Path, default=None, help="APK file to verify against manifest apk_sha256")
     parser.add_argument("--out", type=Path, default=None, help="write verdict JSON to this path")
@@ -1480,7 +1482,7 @@ def main(argv: list[str] | None = None) -> int:
     payload = json.dumps(verdict, indent=2, sort_keys=True) + "\n"
     if args.out is not None:
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(payload, encoding="utf-8")
+        write_atomic(args.out, payload)
     if args.json:
         sys.stdout.write(payload)
     else:

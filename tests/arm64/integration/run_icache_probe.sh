@@ -7,8 +7,10 @@
 # Environment:
 #   ANDROID_SERIAL   target adb serial (default: first online device)
 #   ANDROID_NDK_HOME NDK root (default: $ANDROID_HOME/ndk/29.0.14206865, then newest installed)
+#   ANDROID_HOME     SDK root (default: $HOME/Android/Sdk)
 #   ICACHE_API       Android API level (default: 29)
 #   ICACHE_ROUNDS    publication rounds per phase (default: 256)
+#   ICACHE_WORK_DIR  build directory (default: ${TMPDIR:-<repo>/build}/arm64-integration)
 #   ADB              adb binary (default: adb, then $ANDROID_HOME/platform-tools/adb)
 #
 # Exit: 0 probe passed, 1 probe failed, 77 BLOCKED (no NDK or no adb device), 2 setup error.
@@ -18,7 +20,7 @@ set -u
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/../../.." && pwd)"
 SRC="${SCRIPT_DIR}/icache_probe.c"
-WORK_DIR="${ICACHE_WORK_DIR:-/fast/scratch/arm64/integration}"
+WORK_DIR="${ICACHE_WORK_DIR:-${TMPDIR:-$ROOT_DIR/build}/arm64-integration}"
 ROUNDS="${ICACHE_ROUNDS:-256}"
 API="${ICACHE_API:-29}"
 
@@ -27,7 +29,7 @@ pick_ndk() {
 		echo "${ANDROID_NDK_HOME}"
 		return 0
 	fi
-	local sdk="${ANDROID_HOME:-/home/vgpnk/Android/Sdk}"
+	local sdk="${ANDROID_HOME:-$HOME/Android/Sdk}"
 	local candidate="${sdk}/ndk/29.0.14206865"
 	if [[ -x "${candidate}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android${API}-clang" ]]; then
 		echo "${candidate}"
@@ -53,7 +55,7 @@ pick_adb() {
 		command -v adb
 		return 0
 	fi
-	local sdk="${ANDROID_HOME:-/home/vgpnk/Android/Sdk}"
+	local sdk="${ANDROID_HOME:-$HOME/Android/Sdk}"
 	if [[ -x "${sdk}/platform-tools/adb" ]]; then
 		echo "${sdk}/platform-tools/adb"
 		return 0

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Tests for fixtures/check_fixtures.py.
 
-Pure standard library, offline. Temporary files are created via tempfile under
-TMPDIR (point TMPDIR at a scratch directory when running the tests).
+Pure standard library, offline. Temporary files are created via
+ps3apk_cli.scratch_dir("tests") ($TMPDIR/tests or <repo>/build/tests).
 """
 
 from __future__ import annotations
@@ -19,6 +19,9 @@ import unittest
 from pathlib import Path
 
 sys.dont_write_bytecode = True
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+from ps3apk_cli import scratch_dir  # noqa: E402
 
 FIXTURES_DIR = Path(__file__).resolve().parent
 REPO_ROOT = FIXTURES_DIR.parent
@@ -44,7 +47,7 @@ def load_manifest() -> dict:
 
 class FixtureCheckTest(unittest.TestCase):
     def setUp(self) -> None:
-        tmp = tempfile.TemporaryDirectory(prefix="ps3apk-fixtures-")
+        tmp = tempfile.TemporaryDirectory(prefix="ps3apk-fixtures-", dir=scratch_dir("tests"))
         self.addCleanup(tmp.cleanup)
         self.tmp_path = Path(tmp.name)
 
