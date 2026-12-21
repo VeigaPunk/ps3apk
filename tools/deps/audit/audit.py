@@ -17,7 +17,6 @@ Usage:
 
 from __future__ import annotations
 
-import argparse
 import datetime
 import hashlib
 import json
@@ -26,6 +25,9 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from ps3apk_cli import StrictArgumentParser, write_atomic  # noqa: E402
 
 AUDIT_SCHEMA = "armsx3-deps-audit/1"
 
@@ -1940,15 +1942,40 @@ def find_ndk_zlib_header(cfg):
     return candidates[0] if candidates else None
 
 
+def display_sdk_path(path):
+    """SDK file as evidence text: from ndk/ on, so the snapshot names no host directory."""
+    parts = Path(path).parts
+    return "/".join(("$ANDROID_HOME",) + parts[parts.index("ndk"):])
+
+
+def portable_root(root, out_path):
+    """How a report written to out_path names an audited directory.
+
+    A report kept inside the repository names it relative to its own directory, so
+    the file is the same in every checkout; elsewhere only the absolute path works.
+    """
+    out_dir = out_path.resolve().parent
+    if out_dir.is_relative_to(root):
+        return Path(os.path.relpath(root, out_dir)).as_posix()
+    return str(root)
+
+
+def check_snapshot(path):
+    """List the inputs of the report at path whose content has changed since."""
+    meta = json.loads(path.read_text(encoding="utf-8"))["meta"]
+    root = path.resolve().parent / meta["root"]
+    return ["{}: {}".format(rel, "missing" if not (root / rel).is_file() else "changed")
+            for rel, want in sorted(meta["input_sha256"].items())
+            if sha256_file(root / rel) != want]
+
+
 def analyze_shell_notices(repo, shell_root, required_entries):
     info = {"available": False}
     candidate = Path(shell_root).resolve() if shell_root else None
     if candidate is None:
-        sib = repo.root.parent / "shell"
-        if sib.is_dir():
-            candidate = sib
-    if candidate is None or not candidate.is_dir():
-        info["reason"] = "no shell worktree found (use --shell-root PATH)"
+        candidate = repo.root
+    if not candidate.is_dir():
+        info["reason"] = "shell root is not a directory: {}".format(candidate)
         return info
     srepo = Repo(candidate)
     rc, head, _ = git_run(candidate, ["rev-parse", "HEAD"])
@@ -2196,7 +2223,7 @@ def build_licenses(repo, cfg, eff, matrix, sm, shell_root):
                 src = None
                 for i, raw in enumerate(lines[:60], 1):
                     if "Copyright" in raw:
-                        src = {"file": str(ndk_h), "line": i, "text": raw.strip()[:240]}
+                        src = {"file": display_sdk_path(ndk_h), "line": i, "text": raw.strip()[:240]}
                         break
                 add(key, "zlib (NDK sysroot)", "zlib (NDK sysroot libz.a; zlib.h header observed)",
                     "OBSERVED_ENV_HEADER",
@@ -3038,7 +3065,7 @@ def find_default_root(script_path):
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(
+    ap = StrictArgumentParser(
         description="Static audit of the ARMSX3 Android arm64 core configuration.")
     ap.add_argument("--root", default=None,
                     help="repository root to audit (default: auto-detect from script/cwd)")
@@ -3046,13 +3073,28 @@ def main(argv=None):
                     help="write machine-readable JSON to PATH ('-' = stdout)")
     ap.add_argument("--shell-root", default=None,
                     help="optional shell worktree root for THIRD_PARTY_NOTICES state "
-                         "(default: sibling 'shell' worktree if present)")
+                         "(default: the audited root, which contains the shell)")
     ap.add_argument("--strict", action="store_true",
                     help="exit non-zero if any error-severity invariant fails")
     ap.add_argument("--quiet", action="store_true", help="suppress human summary on stdout")
     ap.add_argument("--summary", action="store_true",
                     help="also print human summary when --json - is used")
+    ap.add_argument("--check", metavar="PATH", default=None,
+                    help="only report which inputs of the JSON report at PATH have changed; "
+                         "exit 1 if any")
     args = ap.parse_args(argv)
+
+    if args.check:
+        try:
+            stale = check_snapshot(Path(args.check))
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            print("error: cannot read audit report {}: {!r}".format(args.check, exc), file=sys.stderr)
+            return 2
+        for item in stale:
+            print("stale audit input: " + item)
+        if not stale:
+            print("audit report is current: " + args.check)
+        return 1 if stale else 0
 
     if args.root:
         root = Path(args.root).resolve()
@@ -3080,8 +3122,10 @@ def main(argv=None):
         if args.json_path:
             out_path = Path(args.json_path)
             out_path.parent.mkdir(parents=True, exist_ok=True)
-            out_path.write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n",
-                                encoding="utf-8")
+            for section in (report["meta"], report["shell_notices"]):
+                if section.get("root"):
+                    section["root"] = portable_root(Path(section["root"]), out_path)
+            write_atomic(out_path, json.dumps(report, indent=2, ensure_ascii=False) + "\n")
         if not args.quiet:
             print(render_summary(report))
 

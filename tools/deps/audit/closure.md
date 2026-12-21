@@ -1,7 +1,7 @@
 # 依赖 closure：必须保留 vs 已关闭/可移除组件
 
 - 依据：`tools/deps/audit/audit-lead.json`（lead 树 commit `2a28d1f598f3d9e7adbd99cbe3d09287d26132d2`，`tower/ps3apk/core`，dirty=False）的 `closure`、`matrix`、`remote_play` 字段；完整 file:line 证据在 `audit-lead.json`。
-- 运行：`python3 -B tools/deps/audit/audit.py --root /home/vgpnk/Projects/ps3apk/.tower/worktrees/core --json tools/deps/audit/audit-lead.json --shell-root /home/vgpnk/Projects/ps3apk/.tower/worktrees/shell`
+- 运行：`python3 -B tools/deps/audit/audit.py --root . --json tools/deps/audit/audit-lead.json`（`audit-lead.json` 之后已重新生成；本文引用的行号对应上述 commit）
 
 ## 1. 必须保留（25 项，`must_keep`）
 

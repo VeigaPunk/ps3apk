@@ -182,8 +182,13 @@ Run narrow checks after integration:
     python3 -m unittest discover -s scripts/release -p 'test_*.py'
     python3 -m unittest discover -s fixtures -p 'test_*.py'
     python3 tools/netlab/runner/run_netlab.py
-    bash tests/arm64/integration/run_all.sh
+    bash tests/arm64/integration/run_all.sh   # exits 77 without an adb device
     python3 tools/audit/scan_forbidden.py --root . --json
+    bash tools/deps/manifests/verify-pins.sh --manifest-only
+
+Generated files go to `$TMPDIR`, or to the ignored `build/` directory when it is
+unset. `.github/workflows/checks.yml` runs the checks that need no device,
+native build or submodule on every push.
 
 The release guard must refuse while any required rung is open. Passing unit
 tests, installing an APK, reaching a menu, or signing in does not establish
