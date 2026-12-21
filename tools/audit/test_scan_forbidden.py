@@ -13,11 +13,15 @@ import unittest
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().with_name("scan_forbidden.py")
+sys.path.insert(0, str(SCRIPT.parents[1]))
+from ps3apk_cli import scratch_dir  # noqa: E402
 
 
 class ScanForbiddenTests(unittest.TestCase):
     def setUp(self) -> None:
-        self._tmp = tempfile.TemporaryDirectory(prefix="scan_forbidden_test_")
+        self._tmp = tempfile.TemporaryDirectory(
+            prefix="scan_forbidden_test_", dir=scratch_dir("tests")
+        )
         self.addCleanup(self._tmp.cleanup)
         self.base = Path(self._tmp.name)
         self.root = self.base / "root"
@@ -160,7 +164,7 @@ class ScanForbiddenTests(unittest.TestCase):
             "android/app/src/main/RemotePlayHost.kt", 'val mode = "remote play"\n'
         )
         self.write("android/app/src/main/ZeroFgCard.kt", 'val z = "ZeroFG"\n')
-        self.write("tools/stream.py", "# uses scrcpy\n")
+        self.write("tools/stream.py", 'subprocess.run(["scrcpy"])\n')
         self.write("android/app/src/main/Safe.kt", 'val x = "hello"\n')
         # PS3 system API module inside upstream rpcs3/ must not be reported
         self.write(
@@ -181,6 +185,100 @@ class ScanForbiddenTests(unittest.TestCase):
                 "tools/stream.py",
             },
         )
+
+    def test_mentions_are_counted_but_not_reported(self) -> None:
+        self.write("README.md", "Remote play, Discord and ZeroFG are excluded.\n")
+        self.write("tools/a.py", "# no scrcpy here\nx = 1\n")
+        self.write(
+            "android/src/a.cpp",
+            "// moonlight\n/* zerofg\n   discord\n*/\nint x;\n",
+        )
+        proc = self.run_scan()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+        self.assertEqual(
+            json.loads(proc.stdout)["summary"]["not_integration"],
+            {
+                "documentation": 2,
+                "inventory": 0,
+                "comment": 4,
+                "switched_off": 0,
+                "reviewed_line": 0,
+            },
+        )
+
+    def test_code_next_to_comments_is_reported(self) -> None:
+        self.write(
+            "android/src/a.cpp",
+            "/* note */ start_scrcpy();\n"
+            "*remote_play = 1;\n"
+            "/* open\n"
+            "close */ zerofg();\n"
+            "discord(); // off\n",
+        )
+        proc = self.run_scan()
+        self.assertEqual([f["line"] for f in self.findings(proc)], [1, 2, 4, 5])
+
+    def test_switched_off_feature_is_reported_once_enabled(self) -> None:
+        cmake = (
+            'option(ARMSX3_ENABLE_REMOTE_PLAY "Build remote play" %s)\n'
+            "if(ARMSX3_ENABLE_REMOTE_PLAY)\n"
+            "    if(WIN32)\n"
+            "    endif()\n"
+            "    target_sources(core PRIVATE src/remote_play.cpp)\n"
+            "else()\n"
+            "    target_compile_definitions(core PRIVATE ARMSX3_NO_REMOTE_PLAY)\n"
+            "endif()\n"
+        )
+        self.write(
+            "android/src/remote_play.cpp",
+            "#ifndef ARMSX3_NO_REMOTE_PLAY\nvoid remote_play_run() {}\n#endif\n",
+        )
+        self.write("android/configure.sh", "cmake -DARMSX3_ENABLE_REMOTE_PLAY=OFF .\n")
+        self.write("android/CMakeLists.txt", cmake % "OFF")
+        proc = self.run_scan()
+        self.assertEqual(proc.returncode, 0, proc.stdout)
+
+        self.write("android/CMakeLists.txt", cmake % "ON")
+        reported = {(f["path"], f["line"]) for f in self.findings(self.run_scan())}
+        self.assertEqual(
+            reported,
+            {
+                ("android/CMakeLists.txt", 1),
+                ("android/CMakeLists.txt", 2),
+                ("android/CMakeLists.txt", 5),
+                ("android/src/remote_play.cpp", 2),
+            },
+        )
+
+        # Turning the switch on from outside, or using the feature outside the
+        # guard (including in its else branch), is reported as well.
+        self.write("android/configure.sh", "cmake -DARMSX3_ENABLE_REMOTE_PLAY=ON .\n")
+        self.write(
+            "android/CMakeLists.txt",
+            cmake % "OFF" + "if(ARMSX3_ENABLE_REMOTE_PLAY)\nelse()\nadd(remote_play)\nendif()\n",
+        )
+        reported = {(f["path"], f["line"]) for f in self.findings(self.run_scan())}
+        self.assertEqual(
+            reported, {("android/configure.sh", 1), ("android/CMakeLists.txt", 11)}
+        )
+
+    def test_feature_exceptions_do_not_cover_keys_or_ids(self) -> None:
+        secret = (
+            "# -----BEGIN RSA PRIVATE KEY-----\n"
+            "# console_psid = 0000000100850001aabbccddeeff0011\n"
+        )
+        for rel in ("NOTES.md", "tools/x.py", "tools/deps/audit/audit.py"):
+            self.write(rel, secret)
+        rules = {(f["path"], f["rule"]) for f in self.findings(self.run_scan())}
+        self.assertEqual(len(rules), 6)
+
+    def test_repository_is_clean(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(SCRIPT), "--root", str(SCRIPT.parents[2]), "--json"],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(proc.returncode, 0, json.dumps(self.findings(proc), indent=1))
 
     def test_fixed_psid_detected_and_zero_allowed(self) -> None:
         self.write(
@@ -248,7 +346,7 @@ class ScanForbiddenTests(unittest.TestCase):
         self.assertEqual(data2["summary"]["baseline_hash_mismatches"], 1)
 
     def test_allowlist_requires_exact_hash_for_text_findings(self) -> None:
-        content = 'option(USE_DISCORD_RPC "Discord" OFF)\n'
+        content = "add_subdirectory(discord-rpc)\n"
         self.write("CMakeLists.txt", content)
         digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
         self.write_baseline(

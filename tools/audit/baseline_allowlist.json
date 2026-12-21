@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "description": "Explicit, hash-pinned exceptions for files inherited from armsx3/base 5500d41. Each entry is matched by rule + repository-relative path + exact sha256. Any hash change or new file is reported. Project-owned paths must not be added here.",
+  "description": "Explicit, hash-pinned exceptions for files inherited from armsx3/base 5500d41. Each entry is matched by rule + repository-relative path + exact sha256. Any hash change or new file is reported; re-pin only after reviewing the diff against the base. Project-owned paths must not be added here.",
   "entries": [
     {
       "rule": "proprietary_blob",
@@ -17,20 +17,14 @@
     {
       "rule": "discord_or_proprietary_sdk",
       "path": ".gitmodules",
-      "sha256": "a278ca5e6732f54053e4fd92730367997172d2fcdffb9500d0431ae7619e8807",
-      "reason": "Inherited RPCS3 submodule declaration for upstream 3rdparty/discord-rpc; no proprietary SDK content."
+      "sha256": "1ba3bab0c92b29be0926b938cfd1dbf6f802ca7e688f667ce5ceac1f584b46ab",
+      "reason": "Inherited RPCS3 submodule declaration for upstream 3rdparty/discord-rpc; no proprietary SDK content. Re-pinned after review: the only change since the base is relative submodule URLs made absolute."
     },
     {
       "rule": "discord_or_proprietary_sdk",
       "path": ".gitignore",
-      "sha256": "4fc8129a5e09cbcb832932345a662fa67ee66b441cba7d4a78431bedb2009b63",
-      "reason": "Inherited base ignore rules that exclude proprietary SDK artifact names; contains no SDK or integration code."
-    },
-    {
-      "rule": "discord_or_proprietary_sdk",
-      "path": "README.md",
-      "sha256": "7b6431b35f769fb9ba4ef2f98d9dbe39a1fed2286ef62b526a8c8d6c9f36e413",
-      "reason": "Inherited base README stating the proprietary social SDK is not redistributed; documentation only, no integration."
+      "sha256": "03318fa03ef2390832b17ac6009a42d21086cbda56e86f708f7a18520b39d042",
+      "reason": "Inherited base ignore rules that exclude proprietary SDK artifact names; contains no SDK or integration code. Re-pinned after review: the only change since the base ignores Python caches."
     },
     {
       "rule": "discord_or_proprietary_sdk",
@@ -64,12 +58,6 @@
     },
     {
       "rule": "discord_or_proprietary_sdk",
-      "path": ".github/CONTRIBUTING.md",
-      "sha256": "d206e41a82f3e7cac2f01c4386aee11dab8ee0f7e0c3bc36ab983656bf37511c",
-      "reason": "Inherited RPCS3 community contribution template linking the upstream community server; documentation only."
-    },
-    {
-      "rule": "discord_or_proprietary_sdk",
       "path": ".github/ISSUE_TEMPLATE/1-regression-report.yml",
       "sha256": "61e4559106c2ca38a207629f0036d897ffb095447480232a0617d2acc83c342d",
       "reason": "Inherited RPCS3 issue template with upstream community link; documentation only."
@@ -84,12 +72,6 @@
       "rule": "discord_or_proprietary_sdk",
       "path": ".github/ISSUE_TEMPLATE/3-feature-request.yml",
       "sha256": "720c31506033540a6cb9ac04620edf5e81ec93622b421cb17c9fafa870e8e3db",
-      "reason": "Inherited RPCS3 issue template with upstream community link; documentation only."
-    },
-    {
-      "rule": "discord_or_proprietary_sdk",
-      "path": ".github/ISSUE_TEMPLATE/4-advanced.md",
-      "sha256": "3e79419f4ee9325877de6d437b034b56b1989be9289e106858c2209ccf2444b9",
       "reason": "Inherited RPCS3 issue template with upstream community link; documentation only."
     },
     {

@@ -5,8 +5,14 @@ Pure standard library. Scans a tree for:
   * proprietary_blob             proprietary firmware/game/license containers
   * signing_key                  private keys / keystores / AOSP test keys
   * fixed_psid                   hard-coded console PSID / console ID constants
-  * remote_play_streaming        remote-play / streaming / companion references
-  * discord_or_proprietary_sdk   third-party chat/analytics/cloud SDK references
+  * remote_play_streaming        remote-play / streaming / companion integrations
+  * discord_or_proprietary_sdk   third-party chat/analytics/cloud SDK integrations
+
+The last two rules look for integrations, not for the words.  They skip Markdown,
+whole-line comments, the dependency-inventory tools that must name what they check
+for, code guarded by a feature switch that is OFF by default, and the few lines in
+``REVIEWED_LINES``.  Every skipped match is counted in ``summary.not_integration``.
+The blob, key and PSID rules have none of these exceptions.
 
 Inherited upstream files may be exempted explicitly by relative path + sha256 in
 ``baseline_allowlist.json`` (beside this script).  Any hash change or new file
@@ -18,13 +24,15 @@ Exit codes: 0 = clean, 1 = findings, 2 = usage error.
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import os
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ps3apk_cli import StrictArgumentParser  # noqa: E402
 
 SCHEMA_VERSION = 1
 
@@ -84,6 +92,60 @@ DISCORD_OR_PROPRIETARY_SDK_RE = re.compile(
     r"discord|firebase|crashlytics|play-services|com\.google\.android\.gms",
     re.IGNORECASE,
 )
+
+FEATURE_RULES = (
+    (RULE_REMOTE_PLAY_STREAMING, REMOTE_PLAY_STREAMING_RE),
+    (RULE_DISCORD_OR_PROPRIETARY_SDK, DISCORD_OR_PROPRIETARY_SDK_RE),
+)
+
+# These name the excluded features in order to detect, pin or attribute them.
+FEATURE_INVENTORY_PATHS = {
+    "android/tools/gen_open_source_licenses.py",
+    "tools/deps/audit/audit-lead.json",
+    "tools/deps/audit/audit.py",
+    "tools/deps/audit/so_audit.sh",
+    "tools/deps/manifests/deps.json",
+    "tools/deps/manifests/verify-pins.sh",
+    "tools/evolve/test_evolve.py",
+}
+
+# CMake switches of the excluded features, all declared OFF by default in SWITCH_FILES.
+SWITCH_FILES = ("CMakeLists.txt", "android/CMakeLists.txt")
+FEATURE_SWITCHES = ("ARMSX3_ENABLE_ZEROFG", "ARMSX3_ENABLE_REMOTE_PLAY", "USE_DISCORD_RPC")
+# Preprocessor symbol the build defines while a switch is OFF.
+OFF_SYMBOLS = {"ARMSX3_NO_REMOTE_PLAY": "ARMSX3_ENABLE_REMOTE_PLAY"}
+
+_SWITCH = "(" + "|".join(FEATURE_SWITCHES) + ")"
+OPTION_OFF_RE = re.compile(r"\boption\(\s*" + _SWITCH + r'\s+"[^"]*"\s+OFF\s*\)')
+CMAKE_GUARD_RE = re.compile(r"^\s*if\s*\(\s*" + _SWITCH + r"(?:\s+AND\s[^()]*)?\)\s*$")
+CPP_GUARD_RE = re.compile(r"^\s*#\s*ifndef\s+(" + "|".join(OFF_SYMBOLS) + r")\b")
+# Text that turns a feature off, or tests its switch, is not a use of the feature.
+SWITCH_OFF_TEXT_RE = re.compile(
+    OPTION_OFF_RE.pattern
+    + r"|-D" + _SWITCH + r"=OFF\b"
+    + r"|\b(?:" + "|".join(OFF_SYMBOLS) + r")\b"
+)
+
+# Exact lines (whitespace-stripped) that match a feature rule without integrating
+# the feature.  An edited or additional line is reported.
+REVIEWED_LINES = {
+    # The renderer calls this adapter unconditionally; with ARMSX3_ENABLE_ZEROFG OFF
+    # every entry point in it is an empty stub and no ZeroFG code is fetched or linked.
+    "android/CMakeLists.txt": {
+        'set(_zerofg_adapter "${CMAKE_SOURCE_DIR}/rpcs3/Emu/RSX/VK/ZeroFG/VKZeroFG.cpp")',
+        'target_sources(rpcs3_emu PRIVATE "${_zerofg_adapter}"',
+        '"${CMAKE_SOURCE_DIR}/rpcs3/Emu/RSX/VK/ZeroFG/VKZeroFGLog.cpp")',
+        'set_source_files_properties("${_zerofg_adapter}"',
+    },
+    # PS3 system dialog text (cellCrossController), shown when a game asks for it.
+    "android/src/armsx3-core.cpp": {
+        '"[%0], go to [Remote Play] on the PS Vita system and start "',
+    },
+}
+
+C_LIKE_EXTS = {".c", ".cc", ".cpp", ".h", ".hpp", ".java", ".kt", ".kts", ".gradle"}
+HASH_COMMENT_EXTS = {".cmake", ".ps1", ".py", ".sh", ".toml", ".yaml", ".yml"}
+HASH_COMMENT_NAMES = {"cmakelists.txt", ".gitignore", ".gitmodules"}
 
 HEAD_BYTES = 8192
 MAGIC_WINDOW = 512
@@ -226,6 +288,115 @@ class Finding:
         return data
 
 
+def switches_off(root: Path) -> set[str]:
+    """Feature switches whose CMake declaration defaults to OFF in this tree."""
+    off: set[str] = set()
+    for rel in SWITCH_FILES:
+        try:
+            text = (root / rel).read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        code = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+        off.update(match.group(1) for match in OPTION_OFF_RE.finditer(code))
+    return off
+
+
+def comment_lines(rel: str, lines: list[str]) -> set[int]:
+    """1-based numbers of lines that hold nothing but a comment."""
+    name = rel.rsplit("/", 1)[-1].lower()
+    ext = os.path.splitext(name)[1]
+    if name in HASH_COMMENT_NAMES or ext in HASH_COMMENT_EXTS:
+        # `# text` is the shell idiom for a comment inside a continued command.
+        inline = re.compile(r"`#[^`]*`\s*\\?$")
+        return {
+            number
+            for number, line in enumerate(lines, 1)
+            if line.lstrip().startswith("#") or inline.match(line.lstrip())
+        }
+    if ext not in C_LIKE_EXTS:
+        return set()
+    result = set()
+    in_block = False
+    for number, line in enumerate(lines, 1):
+        stripped = line.strip()
+        if not in_block and stripped.startswith("//"):
+            result.add(number)
+            continue
+        if not in_block and not stripped.startswith("/*"):
+            continue
+        end = stripped.find("*/", 0 if in_block else 2)
+        in_block = end < 0
+        if in_block or end + 2 == len(stripped):
+            result.add(number)
+    return result
+
+
+def guarded_lines(rel: str, lines: list[str], off: set[str]) -> set[int]:
+    """1-based numbers of lines compiled only when a switched-off feature is on."""
+    name = rel.rsplit("/", 1)[-1].lower()
+    ext = os.path.splitext(name)[1]
+    if name == "cmakelists.txt" or ext == ".cmake":
+        guard, opens, other, closes = (
+            CMAKE_GUARD_RE, r"\s*if\s*\(", r"\s*else(?:if)?\s*\(", r"\s*endif\s*\("
+        )
+    elif ext in C_LIKE_EXTS:
+        guard, opens, other, closes = (
+            CPP_GUARD_RE, r"\s*#\s*if", r"\s*#\s*el", r"\s*#\s*endif"
+        )
+    else:
+        return set()
+    result = set()
+    stack: list[bool] = []  # one entry per open conditional: is this branch switched off?
+    for number, line in enumerate(lines, 1):
+        if re.match(opens, line):
+            match = guard.match(line)
+            switch = OFF_SYMBOLS.get(match.group(1), match.group(1)) if match else None
+            stack.append(switch in off)
+            if stack[-1]:
+                result.add(number)
+        elif stack and re.match(other, line):
+            stack[-1] = False
+        elif stack and re.match(closes, line):
+            stack.pop()
+        if any(stack):
+            result.add(number)
+    return result
+
+
+def scan_features(
+    rel: str, lines: list[str], off: set[str], skipped: dict[str, int]
+) -> list[Finding]:
+    """Findings of the two feature rules; matches that are no integration go to skipped."""
+    hits = [
+        (number, line, rule, pattern)
+        for number, line in enumerate(lines, 1)
+        for rule, pattern in FEATURE_RULES
+        if pattern.search(line)
+    ]
+    if not hits:
+        return []
+    if rel.lower().endswith(".md"):
+        skipped["documentation"] += len(hits)
+        return []
+    if rel in FEATURE_INVENTORY_PATHS:
+        skipped["inventory"] += len(hits)
+        return []
+    comments = comment_lines(rel, lines)
+    guarded = guarded_lines(rel, lines, off)
+    reviewed = REVIEWED_LINES.get(rel, set())
+    findings = []
+    for number, line, rule, pattern in hits:
+        if number in comments:
+            skipped["comment"] += 1
+        elif number in guarded or not pattern.search(SWITCH_OFF_TEXT_RE.sub("", line)):
+            skipped["switched_off"] += 1
+        elif line.strip() in reviewed:
+            skipped["reviewed_line"] += 1
+        else:
+            findings.append(Finding(rule, rel, number, sanitize_evidence(line, rule)))
+    return findings
+
+
 def scan_tree(
     root: Path,
     scope: str,
@@ -235,6 +406,10 @@ def scan_tree(
     files_scanned = 0
     files_binary = 0
     files_exempt_text = 0
+    off = switches_off(root)
+    not_integration = dict.fromkeys(
+        ("documentation", "inventory", "comment", "switched_off", "reviewed_line"), 0
+    )
 
     # Cache file hashes lazily: only files with findings (or allowlist paths)
     # need a digest.
@@ -358,26 +533,7 @@ def scan_tree(
                                     sanitize_evidence(line, RULE_FIXED_PSID),
                                 )
                             )
-                        if REMOTE_PLAY_STREAMING_RE.search(line):
-                            findings.append(
-                                Finding(
-                                    RULE_REMOTE_PLAY_STREAMING,
-                                    rel,
-                                    lineno,
-                                    sanitize_evidence(line, RULE_REMOTE_PLAY_STREAMING),
-                                )
-                            )
-                        if DISCORD_OR_PROPRIETARY_SDK_RE.search(line):
-                            findings.append(
-                                Finding(
-                                    RULE_DISCORD_OR_PROPRIETARY_SDK,
-                                    rel,
-                                    lineno,
-                                    sanitize_evidence(
-                                        line, RULE_DISCORD_OR_PROPRIETARY_SDK
-                                    ),
-                                )
-                            )
+                    findings.extend(scan_features(rel, lines, off, not_integration))
 
     # Apply allowlist: exact relative path + rule (+ wildcard) + sha256.
     kept: list[Finding] = []
@@ -418,12 +574,13 @@ def scan_tree(
         "files_exempt_text": files_exempt_text,
         "baseline_hash_mismatches": baseline_hash_mismatches,
         "by_rule": by_rule,
+        "not_integration": not_integration,
     }
     return kept, stats
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+def build_parser() -> StrictArgumentParser:
+    parser = StrictArgumentParser(
         prog="scan_forbidden.py",
         description="Scan a tree for forbidden blobs, keys, PSID constants, "
         "streaming/companion features and proprietary SDK references.",
@@ -514,6 +671,7 @@ def main(argv: list[str] | None = None) -> int:
         "files_scanned": stats["files_scanned"],
         "files_binary": stats["files_binary"],
         "baseline_hash_mismatches": stats["baseline_hash_mismatches"],
+        "not_integration": stats["not_integration"],
     }
     result = {
         "schema": SCHEMA_VERSION,

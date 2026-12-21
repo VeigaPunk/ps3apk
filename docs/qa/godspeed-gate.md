@@ -133,7 +133,7 @@ python3 fixtures/check_fixtures.py --manifest fixtures/legal/psl1ght_fc534dab.js
 python3 tools/audit/scan_forbidden.py --root .
 
 # 审计窄测试
-TMPDIR=/fast/scratch/ps3-android-tower/gate-w2/tmp python3 -m unittest tools/audit/test_scan_forbidden.py -v
+python3 -m unittest tools/audit/test_scan_forbidden.py -v
 ```
 
 ## 9. 当前状态

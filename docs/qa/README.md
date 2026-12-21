@@ -20,6 +20,7 @@
 - `tools/audit/baseline_allowlist.json` 仅允许继承自 base 5500d41 的合法上游资源，按 `rule + path + sha256` 精确匹配；文件哈希变化或新出现同类文件即报错。
 - 项目自有路径（`android/`、`tools/`、`scripts/`、`fixtures/`、`docs/`、根构建/配置）中的禁止引用必须修复，不得加入 allowlist。
 - 上游源码目录 `rpcs3/`、`3rdparty/`、`ios/`、`darwin/` 对项目范围规则豁免：`rpcs3/` 中模拟 PS3 系统接口的模块属于系统 API 模拟，不是串流功能；`3rdparty/` 为上游依赖。`proprietary_blob` 与 `signing_key` 全树生效。
+- `remote_play_streaming` 与 `discord_or_proprietary_sdk` 只针对**集成**，不针对字面提及。以下匹配不算 finding，但会计入 `summary.not_integration`，不静默丢弃：Markdown 文档、整行注释、必须写出被检查名称的依赖清单工具（`FEATURE_INVENTORY_PATHS`）、由默认 `OFF` 的开关（`ARMSX3_ENABLE_ZEROFG`、`ARMSX3_ENABLE_REMOTE_PLAY`、`USE_DISCORD_RPC`）保护的代码、以及 `REVIEWED_LINES` 中逐行精确匹配的已审查行。开关默认值一旦改为 `ON`，其保护的代码立即重新报错。`proprietary_blob`、`signing_key`、`fixed_psid` 不受这些例外影响。
 - 审计退出码：`0` 干净，`1` 有 findings，`2` 用法错误。`--json` 输出按 `(path, line, rule)` 确定性排序；`--scope all|project` 控制扫描范围；`--show-baseline` 查看基线条目与当前哈希状态。输出仅含规则 ID、路径、行号与脱敏短证据。
 
 ## 当前状态
@@ -45,5 +46,5 @@ python3 scripts/release/guard.py --verdict <verdict.json> --action remote
 python3 scripts/release/guard.py --verdict <verdict.json> --action release
 
 # 审计窄测试
-TMPDIR=/fast/scratch/ps3-android-tower/gate-w2/tmp python3 -m unittest tools/audit/test_scan_forbidden.py -v
+python3 -m unittest tools/audit/test_scan_forbidden.py -v
 ```

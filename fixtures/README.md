@@ -65,7 +65,7 @@ python3 fixtures/check_fixtures.py --manifest fixtures/legal/psl1ght_fc534dab.js
 python3 fixtures/check_fixtures.py --manifest fixtures/legal/psl1ght_fc534dab.json --json
 
 # 单元测试（纯标准库、离线；TMPDIR 指向 scratch）
-TMPDIR=/fast/scratch/ps3-android-tower/gate-w1/tmp python3 -m unittest discover -s fixtures -p 'test_*.py' -v
+python3 -m unittest discover -s fixtures -p 'test_*.py' -v
 ```
 
 退出码：`0` 通过，`1` 校验失败，`2` 用法错误。
