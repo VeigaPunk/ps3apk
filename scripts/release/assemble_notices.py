@@ -3,12 +3,18 @@
 
 Inputs are pinned dependency checkouts and two license texts kept under
 licenses/external. The script refuses missing sources instead of inventing
-license claims. Run from any directory; output is deterministic.
+license claims. Run from any directory; output is deterministic. Besides what
+tools/deps/manifests/fetch-required.sh fetches it needs the 3rdparty/zlib/zlib
+submodule, whose license text stands in for the NDK sysroot's zlib.
 """
 from __future__ import annotations
 
 import hashlib
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from ps3apk_cli import StrictArgumentParser, write_atomic  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 ASSET_DIR = ROOT / "android/armsx3-ui/app/src/main/assets/licenses"
@@ -57,17 +63,9 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-def write_text(path: Path, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    _ = path.write_bytes(data)
-
-
-def main() -> None:
-    THIRD_DIR.mkdir(parents=True, exist_ok=True)
-    # Remove stale generated files so a removed dependency cannot leave a notice behind.
-    for old in THIRD_DIR.glob("*.txt"):
-        old.unlink()
-
+def assemble() -> tuple[dict[Path, bytes], str]:
+    """Return every generated file's content and a one-line description of the set."""
+    outputs: dict[Path, bytes] = {}
     entries: list[tuple[str, str, str, str]] = []
     for component, (license_name, paths) in SIMPLE.items():
         chunks: list[bytes] = []
@@ -81,7 +79,7 @@ def main() -> None:
             payload += b"\n"
         slug = "".join(c if c.isalnum() else "-" for c in component).strip("-").lower()
         out_rel = f"third-party/{slug}.txt"
-        write_text(ASSET_DIR / out_rel, payload)
+        outputs[ASSET_DIR / out_rel] = payload
         entries.append((component, license_name, out_rel, digest(payload)))
 
     # Bundled Speex resampler license is the BSD-3-Clause block in its public header.
@@ -94,7 +92,7 @@ def main() -> None:
     if start < 0 or end < 0:
         raise SystemExit("Speex header license block not found")
     payload = (raw[start : end + 2] + "\n").encode("utf-8")
-    write_text(ASSET_DIR / "third-party/speex-resampler.txt", payload)
+    outputs[ASSET_DIR / "third-party/speex-resampler.txt"] = payload
     entries.append(("Speex resampler", "BSD-3-Clause", "third-party/speex-resampler.txt", digest(payload)))
 
     # wolfSSL requires both the GPLv3 COPYING text and the LICENSING exception text.
@@ -110,7 +108,7 @@ def main() -> None:
     )
     if not payload.endswith(b"\n"):
         payload += b"\n"
-    write_text(ASSET_DIR / "third-party/wolfssl.txt", payload)
+    outputs[ASSET_DIR / "third-party/wolfssl.txt"] = payload
     entries.append((
         "wolfSSL",
         "GPL-3.0-or-later default OR GPL-2.0 election under Exception Software 'RPCS3' (ARMSX3 is a declared RPCS3 derivative) OR commercial license (not obtained)",
@@ -158,10 +156,35 @@ def main() -> None:
         "",
     ]
     notice = "\n".join(lines).encode("utf-8")
-    write_text(ASSET_DIR / "THIRD_PARTY_NOTICES.txt", notice)
-    write_text(ROOT / "NOTICE", notice)
-    print(f"assembled {len(entries)} verified components; notice_sha256={digest(notice)}")
+    outputs[ASSET_DIR / "THIRD_PARTY_NOTICES.txt"] = notice
+    outputs[ROOT / "NOTICE"] = notice
+    return outputs, f"{len(entries)} verified components; notice_sha256={digest(notice)}"
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = StrictArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true",
+                        help="write nothing; list files that would change and exit 1 if any")
+    args = parser.parse_args(argv)
+
+    # Every source is read before anything is written or removed, so a missing
+    # submodule leaves the committed notices alone.
+    outputs, description = assemble()
+    changed = [p for p, data in outputs.items() if not p.is_file() or p.read_bytes() != data]
+    # A removed dependency must not leave a notice behind.
+    stale = [p for p in THIRD_DIR.glob("*.txt") if p not in outputs]
+    if args.check:
+        for path in sorted(changed + stale):
+            print(f"out of date: {path.relative_to(ROOT)}")
+        return 1 if changed or stale else 0
+    THIRD_DIR.mkdir(parents=True, exist_ok=True)
+    for path in changed:
+        write_atomic(path, outputs[path])
+    for path in stale:
+        path.unlink()
+    print(f"assembled {description}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

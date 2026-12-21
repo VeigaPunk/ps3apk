@@ -11,12 +11,14 @@ Exit codes: 0 allowed (local release readiness only, no upload),
 """
 from __future__ import annotations
 
-import argparse
 import hashlib
 import json
 import re
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from ps3apk_cli import StrictArgumentParser  # noqa: E402
 
 VERDICT_SCHEMA = "ps3apk.gate.verdict.v1"
 HEX40 = re.compile(r"^[0-9a-f]{40}$")
@@ -166,7 +168,7 @@ def evaluate(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="PS3APK release/remote gate guard (never uploads)")
+    parser = StrictArgumentParser(description="PS3APK release/remote gate guard (never uploads)")
     parser.add_argument("--verdict", type=Path, default=None, help="verdict.json from tools/gate/run_gate.py")
     parser.add_argument("--action", choices=["release", "remote"], required=True)
     parser.add_argument("--apk", type=Path, default=None)

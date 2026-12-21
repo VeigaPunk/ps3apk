@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools"))
+from ps3apk_cli import scratch_dir  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 GUARD = HERE / "guard.py"
@@ -83,8 +85,7 @@ def pass_verdict() -> dict:
 
 class ReleaseGuardTest(unittest.TestCase):
     def setUp(self) -> None:
-        tmp_env = os.environ.get("TMPDIR")
-        self._td = tempfile.TemporaryDirectory(prefix="release-guard-test-", dir=tmp_env)
+        self._td = tempfile.TemporaryDirectory(prefix="release-guard-test-", dir=scratch_dir("tests"))
         self.root = Path(self._td.name)
         self.apk = self.root / "app.apk"
         self.apk.write_bytes(APK_BYTES)
@@ -177,6 +178,15 @@ class ReleaseGuardTest(unittest.TestCase):
         text = GUARD.read_text(encoding="utf-8")
         for forbidden in ("import socket", "import urllib", "import http", "import requests", "subprocess", "git push"):
             self.assertNotIn(forbidden, text)
+
+    def test_duplicate_action_option_exits_2(self) -> None:
+        proc = subprocess.run(
+            [sys.executable, str(GUARD), "--action", "release", "--action", "remote"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
 
 
 if __name__ == "__main__":
