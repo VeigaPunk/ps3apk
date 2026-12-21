@@ -15,7 +15,7 @@
 - **Verification method**: in worktree `core-w1` (commit `5500d41`) all 32
   submodule gitlinks are uninitialized. The 24 core-required submodule licence
   files were read from the lead worktree
-  (`/home/vgpnk/Projects/ps3apk/.tower/worktrees/core`), where each submodule
+  (`.tower/worktrees/core`), where each submodule
   checkout was checked to be at the exact pinned commit
   (`git -C 3rdparty/<path> rev-parse HEAD` equals the manifest pin, 2026-12-20).
   The 8 `not-needed-on-android` submodules are uninitialized everywhere

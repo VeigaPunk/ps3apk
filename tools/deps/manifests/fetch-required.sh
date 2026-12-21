@@ -117,7 +117,7 @@ while IFS=$'\t' read -r name path pin url; do
 	SUB_PINS+=("$pin")
 	SUB_URLS+=("$url")
 done < <(jq -r '.submodules[] | select(.core_required == true) |
-	[.name, .path, .pinned_commit, .url_resolved] | @tsv' "$MANIFEST")
+	[.name, .path, .pinned_commit, .url] | @tsv' "$MANIFEST")
 ((${#SUB_PATHS[@]} > 0)) || die "manifest has no core_required submodules"
 
 # Manifest pins must agree with the gitlinks in HEAD before we touch anything.

@@ -18,7 +18,7 @@
 #      branch referenced_app_toolchain), FFmpeg 8.1.1 SHA512 + recipe hash.
 #
 # Usage:
-#   tools/deps/manifests/verify-pins.sh [--include-app] [--repo-root DIR] [--manifest FILE]
+#   tools/deps/manifests/verify-pins.sh [--include-app | --manifest-only] [--repo-root DIR] [--manifest FILE]
 #
 # Exit codes: 0 all checks pass; 1 at least one FAIL (uninitialized required
 # submodule, missing/drifted checkout, toolchain mismatch); 2 usage/manifest error.
@@ -28,10 +28,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 MANIFEST="$SCRIPT_DIR/deps.json"
 INCLUDE_APP=0
+MANIFEST_ONLY=0
 
 usage() {
 	cat <<'EOF'
-Usage: tools/deps/manifests/verify-pins.sh [--include-app] [--repo-root DIR] [--manifest FILE]
+Usage: tools/deps/manifests/verify-pins.sh [--include-app | --manifest-only] [--repo-root DIR] [--manifest FILE]
 
 Offline verification of the arm64 core dependency pins and toolchain against
 tools/deps/manifests/deps.json. Does not use the network and does not modify
@@ -40,6 +41,8 @@ the repository.
   --include-app   also require app-JNI-only checkouts (libadrenotools) to be
                   present at their pin; without it a missing libadrenotools is
                   reported as SKIP (it is not part of the core build)
+  --manifest-only only compare the manifest with the gitlinks and .gitmodules;
+                  needs no submodule checkout and no Android SDK
   --repo-root DIR override repository root (default: script_dir/../../..)
   --manifest FILE override manifest path (default: script_dir/deps.json)
   -h, --help      show this help
@@ -57,6 +60,7 @@ while (($# > 0)); do
 		exit 0
 		;;
 	--include-app) INCLUDE_APP=1 ;;
+	--manifest-only) MANIFEST_ONLY=1 ;;
 	--repo-root)
 		[[ $# -ge 2 ]] || die "--repo-root requires a directory argument"
 		REPO_ROOT="$2"
@@ -139,7 +143,7 @@ while IFS= read -r entry; do
 	[[ -n "$entry" ]] || continue
 	name="$(jq -r '.name' <<<"$entry")"
 	path="$(jq -r '.path' <<<"$entry")"
-	url_gm="$(jq -r '.url_gitmodules' <<<"$entry")"
+	url="$(jq -r '.url' <<<"$entry")"
 	pin="$(jq -r '.pinned_commit' <<<"$entry")"
 	class="$(jq -r '.classification' <<<"$entry")"
 	required="$(jq -r '.core_required' <<<"$entry")"
@@ -157,9 +161,11 @@ while IFS= read -r entry; do
 	# 1b. .gitmodules name/path/url match manifest
 	gm_path="$(git -C "$REPO_ROOT" config -f .gitmodules --get "submodule.$name.path" 2>/dev/null || true)"
 	gm_url="$(git -C "$REPO_ROOT" config -f .gitmodules --get "submodule.$name.url" 2>/dev/null || true)"
-	if [[ "$gm_path" != "$path" || "$gm_url" != "$url_gm" ]]; then
-		fail ".gitmodules mismatch for $path (name=$name): path='$gm_path' url='$gm_url'"
+	if [[ "$gm_path" != "$path" || "$gm_url" != "$url" ]]; then
+		fail ".gitmodules mismatch for $path (name=$name): path='$gm_path' url='$gm_url', manifest url='$url'"
 	fi
+
+	((MANIFEST_ONLY == 0)) || continue
 
 	# 1c. checkout state
 	if [[ -e "$abs/.git" ]]; then
@@ -186,6 +192,20 @@ while IFS= read -r entry; do
 		skip "submodule $path: uninitialized (classification=$class; expected; skipped by fetch-required.sh)"
 	fi
 done < <(jq -c '.submodules[]' "$MANIFEST")
+
+summary() {
+	printf '\nverify-pins: OK=%d FAIL=%d WARN=%d SKIP=%d\n' "$OK" "$FAIL" "$WARN" "$SKIP"
+	if ((FAIL > 0)); then
+		printf 'verify-pins: RESULT: FAIL\n'
+		exit 1
+	fi
+	printf 'verify-pins: RESULT: PASS\n'
+	exit 0
+}
+if ((MANIFEST_ONLY == 1)); then
+	info "--manifest-only: checkouts and toolchain not checked"
+	summary
+fi
 
 # --- 2. non-submodule checkouts --------------------------------------------
 printf '\n[external checkouts]\n'
@@ -250,7 +270,6 @@ while IFS= read -r entry; do
 	fi
 
 	seen=0
-	bad=0
 	for rel in "$cache" "$deps_dir"; do
 		[[ -n "$rel" ]] || continue
 		abs="$REPO_ROOT/$rel"
@@ -262,11 +281,9 @@ while IFS= read -r entry; do
 				ok "expected_fetch $name @ $commit present at $rel"
 			else
 				fail "expected_fetch $name at $rel has HEAD=${head:-unknown}, expected=$commit"
-				bad=1
 			fi
 		else
 			warn "expected_fetch $name at $rel exists without .git (cannot verify commit)"
-			bad=1
 		fi
 	done
 	if ((seen == 0)); then
@@ -505,10 +522,4 @@ else
 fi
 
 # --- summary ----------------------------------------------------------------
-printf '\nverify-pins: OK=%d FAIL=%d WARN=%d SKIP=%d\n' "$OK" "$FAIL" "$WARN" "$SKIP"
-if ((FAIL > 0)); then
-	printf 'verify-pins: RESULT: FAIL\n'
-	exit 1
-fi
-printf 'verify-pins: RESULT: PASS\n'
-exit 0
+summary
