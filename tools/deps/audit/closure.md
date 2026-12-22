@@ -3,7 +3,7 @@
 - 依据：`tools/deps/audit/audit-lead.json`（lead 树 commit `2a28d1f598f3d9e7adbd99cbe3d09287d26132d2`，`tower/ps3apk/core`，dirty=False）的 `closure`、`matrix`、`remote_play` 字段；完整 file:line 证据在 `audit-lead.json`。
 - 运行：`python3 -B tools/deps/audit/audit.py --root . --json tools/deps/audit/audit-lead.json`（`audit-lead.json` 之后已重新生成；本文引用的行号对应上述 commit）
 
-## 1. 必须保留（25 项，`must_keep`）
+## 1. 必须保留（24 项，`must_keep`）
 
 | key | state | 保留原因 | 首个证据 |
 |---|---|---|---|
@@ -19,8 +19,7 @@
 | libusb | ON | USB 手柄（`armsx3-core` 与 `rpcs3_emu` 链接） | android/configure.sh:54 |
 | fusion | ON | PS Move AHRS 姿态解算（`armsx3-core` 链接） | 3rdparty/CMakeLists.txt:400 |
 | miniupnpc | ON | RPCN/NP UPnP（`rpcs3/Emu/NP/upnp_handler.cpp:69`），与 remote-play 无关 | android/configure.sh:64 |
-| wolfssl | ON | curl/RPCN TLS（许可证见 R6/`NOTICE_INPUTS.md`） | android/configure.sh:63 |
-| curl | ON | RPCN/sys_net HTTP(S)，静态 + wolfSSL | android/configure.sh:55 |
+| wolfssl | ON | HTTPS/RPCN TLS（许可证见 R6/`NOTICE_INPUTS.md`） | android/configure.sh:63 |
 | protobuf | ON | NP/RPCN (`np2_structs.pb.cc`)；configure 时 FetchContent Abseil pin `76bb243...` | android/configure.sh:62 |
 | pugixml | ON | XML 解析（静态子模块） | android/configure.sh:59 |
 | yaml-cpp | ON | 补丁配置/`bin_patch` YAML（静态子模块） | 3rdparty/CMakeLists.txt:145 |
@@ -34,15 +33,16 @@
 | mimalloc | ON | `armsx3-core` 的 `operator new/delete`（`static.c` 直接编入） | android/CMakeLists.txt:106 |
 
 另有 lead commit `2a28d1f` 新增的 required-backend gate（`android/CMakeLists.txt:30-39`）强制检查 16 个目标：
-`3rdparty_vulkan, 3rdparty_llvm, glslang, spirv-cross-core, spirv-cross-glsl, libcurl_static, wolfssl, libprotobuf, libminiupnpc-static, yaml-cpp, cubeb, oboe, soundtouch, hidapi::libusb, usb-1.0-static, Fusion`（audit `INV-BACKEND-GATE` PASS，FATAL_ERROR 守卫在 `:36`）。
+`3rdparty_vulkan, 3rdparty_llvm, glslang, spirv-cross-core, spirv-cross-glsl, wolfssl, libprotobuf, libminiupnpc-static, yaml-cpp, cubeb, oboe, soundtouch, hidapi::libusb, usb-1.0-static, Fusion`（audit `INV-BACKEND-GATE` PASS，FATAL_ERROR 守卫在 `:36`）。
 
-## 2. 已关闭 / 默认不构建 / 可移除（9 项，`closed_or_removable`）
+## 2. 已关闭 / 默认不构建 / 可移除（10 项，`closed_or_removable`）
 
 | key | state | effective | 现状与依据 |
 |---|---|---|---|
 | faudio | OFF | off | `USE_FAUDIO=OFF`（android/configure.sh:75；根默认 ON 被覆盖）；3rdparty 与 Emu 均 `if(USE_FAUDIO)` 保护；子模块 `3rdparty/FAudio` 未初始化 |
 | sdl3 | OFF | off | `USE_SDL=OFF` / `USE_SYSTEM_SDL=OFF`；`SDL3_TARGET=3rdparty_dummy_lib`；子模块 `3rdparty/libsdl-org/SDL` 未初始化 |
 | openal | STUB | off | Android 走 `WITHOUT_OPENAL=1` INTERFACE 目标（3rdparty/CMakeLists.txt:299-310），只为 `cellMic.h` 暴露 `alc.h` 头文件路径，不链接 OpenAL；`USE_SYSTEM_OPENAL=OFF` |
+| curl | STUB | off | 仍参与配置，但 `rpcs3_emu` 仅在非 Android 平台链接 `3rdparty::libcurl`；Android HTTPS 客户端直接使用 wolfSSL |
 | opencv | OFF | off | `USE_SYSTEM_OPENCV=OFF` 进入 `3rdparty/opencv/CMakeLists.txt` else 分支：告警并保持 `OPENCV_TARGET=3rdparty_dummy_lib`；子模块未初始化 |
 | discord-rpc | OFF | off | `USE_DISCORD_RPC=OFF`（根默认 OFF + configure OFF）；`BUILD_DESKTOP_FRONTEND` 在 Android 强制 OFF；app 侧 Discord Social SDK 为独立可选专有 AAR |
 | feralinteractive | STUB | off | `CMAKE_SYSTEM_NAME=Android` 不匹配 `CMAKE_SYSTEM MATCHES "Linux"`；`USE_GAMEMODE=OFF`；仅 INTERFACE；子模块未初始化 |

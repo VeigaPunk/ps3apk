@@ -29,7 +29,7 @@
 | 10 | Fusion | MIT | `3rdparty/fusion/fusion/LICENSE.md` |
 | 11 | miniupnpc | BSD-3-Clause | `3rdparty/miniupnp/miniupnp/miniupnpc/LICENSE` |
 | 12 | **wolfSSL** | **见第 2 节（GPLv3 默认 + RPCS3 GPLv2 选择权例外 + 商业许可未取得）** | `3rdparty/wolfssl/wolfssl/COPYING` + `LICENSING` + `src/ssl.c` 头 |
-| 13 | curl | curl license | `3rdparty/curl/curl/COPYING` |
+| 13 | curl（已移除：Android 不再链接 libcurl，APK 无需该声明） | curl license | `3rdparty/curl/curl/COPYING` |
 | 14 | Protocol Buffers | BSD-3-Clause | `3rdparty/protobuf/protobuf/LICENSE` |
 | 15 | pugixml | MIT | `3rdparty/pugixml/LICENSE.md` |
 | 16 | yaml-cpp | MIT | `3rdparty/yaml-cpp/yaml-cpp/LICENSE` |

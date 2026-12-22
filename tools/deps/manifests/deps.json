@@ -379,8 +379,8 @@
       "classification": "required-configure",
       "core_required": true,
       "features": ["network", "http"],
-      "role": "libcurl static HTTP(S) client (uses wolfSSL)",
-      "on_android": "compiled: USE_SYSTEM_CURL=OFF pinned (configure.sh:46 base; lead configure.sh:55) selects add_subdirectory(curl) with CURL_USE_WOLFSSL=ON; find_package(WolfSSL REQUIRED) resolves to the wolfssl target via buildfiles/cmake/FindWolfSSL.cmake; linked into rpcs3_emu as 3rdparty::libcurl.",
+      "role": "libcurl static HTTP(S) client (uses wolfSSL); desktop builds only",
+      "on_android": "configured, not linked: USE_SYSTEM_CURL=OFF selects add_subdirectory(curl), but rpcs3_emu links 3rdparty::libcurl only when NOT ANDROID; the Android HTTPS client uses wolfSSL directly.",
       "license": {
         "spdx": "curl",
         "verified_from": "lead worktree core at pinned commit 3163ec06...: 3rdparty/curl/curl/COPYING (COPYRIGHT AND PERMISSION NOTICE, curl license)",

@@ -1046,17 +1046,24 @@ def build_matrix(repo, cfg, eff, sm, remote_play):
 
     # curl
     use_sys_curl = on("USE_SYSTEM_CURL")
-    add("curl", "curl", "ON" if not use_sys_curl else "ON_SYSTEM",
-        not use_sys_curl, [
+    curl_links = block_find(
+        cmake_target_link_blocks(repo, "rpcs3/Emu/CMakeLists.txt", "rpcs3_emu"),
+        r"3rdparty::libcurl")
+    # Configured for every platform, but linked through $<$<NOT:$<BOOL:${ANDROID}>>:...>.
+    curl_desktop_only = bool(curl_links) and all(
+        "NOT:$<BOOL:${ANDROID}>" in link["text"] for link in curl_links)
+    curl_state = "STUB" if curl_desktop_only else ("ON_SYSTEM" if use_sys_curl else "ON")
+    add("curl", "curl", curl_state, curl_state == "ON", [
             opt_ev(eff, "USE_SYSTEM_CURL"), conf_ev(cfg, "USE_SYSTEM_CURL"),
             E("3rdparty/CMakeLists.txt", r"add_subdirectory\s*\(\s*curl\b"),
             E("3rdparty/curl/CMakeLists.txt", r"^\s*if\s*\(\s*USE_SYSTEM_CURL\s*\)"),
             E("3rdparty/curl/CMakeLists.txt", r"set\s*\(\s*CURL_USE_WOLFSSL\s+ON"),
             E("3rdparty/curl/CMakeLists.txt", r"add_subdirectory\s*\(\s*curl\b"),
-            *block_find(cmake_target_link_blocks(repo, "rpcs3/Emu/CMakeLists.txt", "rpcs3_emu"),
-                        r"3rdparty::libcurl"),
+            *curl_links,
         ], required_submodule="3rdparty/curl/curl",
-        notes="Static libcurl (+ wolfSSL), HTTP_ONLY, no libssh2/idn2/psl.")
+        notes="Configured but not linked on Android; desktop builds link it."
+              if curl_desktop_only else
+              "Static libcurl (+ wolfSSL), HTTP_ONLY, no libssh2/idn2/psl.")
 
     # protobuf
     use_sys_proto = on("USE_SYSTEM_PROTOBUF")
@@ -1577,7 +1584,7 @@ def build_invariants(repo, cfg, eff, sm, matrix, remote_play):
          l_sub, l_with, l_build, l_add, l_static, *(l_link or [])])
 
     # 3. RPCN / sys_net network stack
-    net_map = [("wolfssl", "3rdparty::wolfssl"), ("curl", "3rdparty::libcurl"),
+    net_map = [("wolfssl", "3rdparty::wolfssl"),
                ("protobuf", "3rdparty::protobuf"), ("miniupnpc", "3rdparty::miniupnpc")]
     net_problems = []
     net_ev = []
@@ -1595,9 +1602,9 @@ def build_invariants(repo, cfg, eff, sm, matrix, remote_play):
         if not ev:
             net_problems.append(f"missing Emu source {src}")
         net_ev.append(ev)
-    for key in ("wolfssl", "curl", "protobuf", "miniupnpc"):
+    for key in ("wolfssl", "protobuf", "miniupnpc"):
         net_ev.append(opt_ev(eff, f"USE_SYSTEM_{key.upper()}" if key != "miniupnpc" else "USE_SYSTEM_MINIUPNPC"))
-    add("INV-NET", "RPCN/sys_net keeps wolfssl, curl, protobuf, miniupnpc wired",
+    add("INV-NET", "RPCN/sys_net keeps wolfssl, protobuf, miniupnpc wired",
         not net_problems,
         "problems: {}".format(net_problems or "none"),
         net_ev)
@@ -2139,7 +2146,7 @@ def build_licenses(repo, cfg, eff, matrix, sm, shell_root):
                 elif key in ("soundtouch", "libusb"):
                     notes = ("LGPL-2.1 static linking obligations apply (provide corresponding source "
                              "and relinking mechanism / object files); see licence risk table.")
-                elif key == "curl":
+                elif key == "curl" and entry.get("effective"):
                     notes = "Static libcurl is built with wolfSSL (CURL_USE_WOLFSSL=ON); see wolfSSL risk."
                 elif key == "protobuf":
                     notes = ("protobuf's CMake FetchContents Abseil pinned at "
@@ -2159,7 +2166,7 @@ def build_licenses(repo, cfg, eff, matrix, sm, shell_root):
                         if repo.exists(dep_rel):
                             sources.append(first_file_line(repo, dep_rel))
                 add(key, name, label, "OBSERVED_FILE", sources, notes=notes,
-                    required_notice=(key != "openal"))
+                    required_notice=(entry.get("state") != "STUB"))
             else:
                 reason, sub, st = sub_unknown_reason(key)
                 add(key, name, "UNKNOWN", "UNKNOWN_SUBMODULE_UNINITIALIZED", [],
@@ -2681,7 +2688,7 @@ def build_closure(repo, matrix, sm, remote_play, so_artifacts):
     by_key = {e["key"]: e for e in matrix}
     required_keys = [
         "vulkan", "glslang", "spirv-cross", "llvm", "asmjit", "cubeb", "oboe",
-        "soundtouch", "hidapi", "libusb", "fusion", "miniupnpc", "wolfssl", "curl",
+        "soundtouch", "hidapi", "libusb", "fusion", "miniupnpc", "wolfssl",
         "protobuf", "pugixml", "yaml-cpp", "zlib", "zstd", "libchdr", "libpng",
         "rtmidi", "librashader", "ffmpeg", "mimalloc",
     ]
@@ -2694,7 +2701,7 @@ def build_closure(repo, matrix, sm, remote_play, so_artifacts):
             "evidence": e.get("evidence", [])[:2],
         })
     closed = []
-    for key in ("faudio", "sdl3", "openal", "opencv", "discord-rpc",
+    for key in ("faudio", "sdl3", "openal", "curl", "opencv", "discord-rpc",
                 "feralinteractive", "7zip", "zerofg", "remote-play"):
         e = by_key.get(key, {})
         closed.append({
