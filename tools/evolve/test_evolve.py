@@ -13,9 +13,6 @@ import unittest
 import zipfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from ps3apk_cli import scratch_dir  # noqa: E402
-
 HERE = Path(__file__).resolve().parent
 EVOLVE = HERE / "evolve.py"
 COLLECT = HERE / "collect_metrics.py"
@@ -1016,7 +1013,9 @@ class ArtifactOnlyGuardTest(unittest.TestCase):
     """A leanness win must never move a gate guard or claim release."""
 
     def setUp(self) -> None:
-        self.tmp = Path(tempfile.mkdtemp(prefix="evolve-guard-", dir=scratch_dir("tests")))
+        SCRATCH_ROOT.mkdir(parents=True, exist_ok=True)
+        self.tmp = Path(tempfile.mkdtemp(prefix="evolve-guard-", dir=str(SCRATCH_ROOT)))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
         self.scratch = self.tmp / "scratch"
         self.scratch.mkdir()
         self.verdict = self.tmp / "verdict.json"
