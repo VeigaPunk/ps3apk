@@ -1,45 +1,45 @@
 ARMSX3 core dependency / invariant / remote-play / licence audit
 ========================================================================
-root: /home/vgpnk/Projects/ps3apk
-git:  432bd66353502d112b97e76b544562475805ccd1 (tower/ps3apk/integration) dirty=True
-time: 2026-12-20T05:17:23Z
+root: ../../..
+git:  94a4aee165394ba91ec103b3bb23c8e7f2efe1b3 (tower/polish-20261221) dirty=False
+time: 2026-12-22T00:00:18Z
 
-Dependency matrix (34 entries): OFF=6, ON=24, ON_SYSTEM=1, STUB=3
+Dependency matrix (34 entries): OFF=6, ON=23, ON_SYSTEM=1, STUB=4
 ------------------------------------------------------------------------
-[ON   ] vulkan             ON         sub=-          ev=android/configure.sh:74
+[ON   ] vulkan             ON         sub=-          ev=android/configure.sh:78
 [ON   ] glslang            ON         sub=initialized ev=android/configure.sh:61
 [ON   ] spirv-cross        ON         sub=initialized ev=3rdparty/CMakeLists.txt:138
-[ON   ] llvm               ON         sub=initialized ev=android/configure.sh:84
-[ON   ] asmjit             ON         sub=initialized ev=3rdparty/CMakeLists.txt:273
+[ON   ] llvm               ON         sub=initialized ev=android/configure.sh:88
+[ON   ] asmjit             ON         sub=initialized ev=3rdparty/CMakeLists.txt:280
 [ON   ] cubeb              ON         sub=initialized ev=android/configure.sh:68
 [ON   ] oboe               ON         sub=initialized ev=3rdparty/CMakeLists.txt:138
 [ON   ] soundtouch         ON         sub=initialized ev=3rdparty/CMakeLists.txt:201
-[OFF  ] faudio             off        sub=initialized ev=android/configure.sh:77
-[OFF  ] sdl3               off        sub=initialized ev=android/configure.sh:48
+[OFF  ] faudio             off        sub=uninitialized ev=android/configure.sh:81
+[OFF  ] sdl3               off        sub=uninitialized ev=android/configure.sh:48
 [STUB ] openal             off        sub=initialized ev=android/configure.sh:70
 [ON   ] hidapi             ON         sub=initialized ev=android/configure.sh:67
 [ON   ] libusb             ON         sub=initialized ev=android/configure.sh:54
-[ON   ] fusion             ON         sub=initialized ev=3rdparty/CMakeLists.txt:400
+[ON   ] fusion             ON         sub=initialized ev=3rdparty/CMakeLists.txt:415
 [ON   ] miniupnpc          ON         sub=initialized ev=android/configure.sh:64
 [ON   ] wolfssl            ON         sub=initialized ev=android/configure.sh:63
-[ON   ] curl               ON         sub=initialized ev=android/configure.sh:55
+[STUB ] curl               off        sub=initialized ev=android/configure.sh:55
 [ON   ] protobuf           ON         sub=initialized ev=android/configure.sh:62
 [ON   ] pugixml            ON         sub=initialized ev=android/configure.sh:59
 [ON   ] yaml-cpp           ON         sub=initialized ev=3rdparty/CMakeLists.txt:145
-[ON_SYSTEM] zlib               ON         sub=initialized ev=android/configure.sh:58
+[ON_SYSTEM] zlib               ON         sub=uninitialized ev=android/configure.sh:58
 [ON   ] zstd               ON         sub=initialized ev=android/configure.sh:66
 [ON   ] libchdr            ON         sub=initialized ev=3rdparty/CMakeLists.txt:29
 [ON   ] libpng             ON         sub=initialized ev=android/configure.sh:60
 [STUB ] 7zip               off        sub=-          ev=3rdparty/CMakeLists.txt:59
 [ON   ] rtmidi             ON         sub=initialized ev=android/configure.sh:65
-[ON   ] librashader        ON         sub=-          ev=android/CMakeLists.txt:128
+[ON   ] librashader        ON         sub=-          ev=android/CMakeLists.txt:142
 [ON   ] ffmpeg             ON         sub=-          ev=CMakeLists.txt:133
-[ON   ] mimalloc           ON         sub=initialized ev=android/CMakeLists.txt:106
-[OFF  ] opencv             off        sub=initialized ev=android/configure.sh:56
-[OFF  ] discord-rpc        off        sub=initialized ev=android/configure.sh:76
-[STUB ] feralinteractive   off        sub=initialized ev=3rdparty/CMakeLists.txt:403
-[OFF  ] zerofg             off        sub=-          ev=android/CMakeLists.txt:179
-[OFF  ] remote-play        off        sub=-          ev=android/CMakeLists.txt:284
+[ON   ] mimalloc           ON         sub=initialized ev=android/CMakeLists.txt:118
+[OFF  ] opencv             off        sub=uninitialized ev=android/configure.sh:56
+[OFF  ] discord-rpc        off        sub=uninitialized ev=android/configure.sh:80
+[STUB ] feralinteractive   off        sub=uninitialized ev=3rdparty/CMakeLists.txt:418
+[OFF  ] zerofg             off        sub=-          ev=android/CMakeLists.txt:193
+[OFF  ] remote-play        off        sub=-          ev=android/CMakeLists.txt:298
 
 Invariants (0 errors failed, 0 warnings):
 ------------------------------------------------------------------------
@@ -47,7 +47,7 @@ Invariants (0 errors failed, 0 warnings):
      USE_VULKAN effective=ON; missing wiring: none
 [PASS] INV-LLVM: WITH_LLVM=ON, BUILD_LLVM=ON, STATIC_LINK_LLVM=ON
      WITH_LLVM=ON BUILD_LLVM=ON STATIC_LINK_LLVM=ON; submodule 3rdparty/llvm/llvm state=initialized; missing wiring: none
-[PASS] INV-NET: RPCN/sys_net keeps wolfssl, curl, protobuf, miniupnpc wired
+[PASS] INV-NET: RPCN/sys_net keeps wolfssl, protobuf, miniupnpc wired
      problems: none
 [PASS] INV-AUDIO: Audio cubeb/oboe/SoundTouch still wired
      problems: none
@@ -66,18 +66,18 @@ Invariants (0 errors failed, 0 warnings):
 [PASS] WARN-CONFIGURE-NETWORK: configure-time Abseil FetchContent is pinned and documented in README
      protobuf CMake declares FetchContent for Abseil (pinned 76bb243...) when USE_SYSTEM_PROTOBUF=OFF; README documents the pin and the -DFETCHCONTENT_SOURCE_DIR_ABSL=<checkout> offline path
 [PASS] INV-BACKEND-GATE: Required-backend configure gate covers Vulkan, LLVM, RPCN/sys_net, audio and pad
-     gate present=True line=30 targets=16 missing_expected=[] fatal_error_guard=True
+     gate present=True line=30 targets=15 missing_expected=[] fatal_error_guard=True
 [PASS] INV-REMOTE-PLAY-OFF: ARMSX3_ENABLE_REMOTE_PLAY=OFF path has no unguarded remote_play references
      ARMSX3_ENABLE_REMOTE_PLAY=OFF consistent: remote_play.cpp and remote_play_upnp.cpp are only added in the ON branch; ARMSX3_NO_REMOTE_PLAY is defined for rpcs3_emu and armsx3-core; all core references are guarded; app-side UPnP entry points are dlsym()'d and absent (nullptr) when excluded; miniupnpc remains linked for RPCN/NP UPnP.
 
-Required-backend gate (android/CMakeLists.txt:30): targets=16 missing_expected=[] fatal_guard=True
+Required-backend gate (android/CMakeLists.txt:30): targets=15 missing_expected=[] fatal_guard=True
 
 Remote play (cross-scope audit):
 ------------------------------------------------------------------------
 option=ARMSX3_ENABLE_REMOTE_PLAY default=OFF configure=OFF effective=OFF consistent=True
 base add_library includes remote_play.cpp=False remote_play_upnp.cpp=False
-ON-branch sources: android/CMakeLists.txt:287, android/CMakeLists.txt:288
-OFF macro lines: android/CMakeLists.txt:291, android/CMakeLists.txt:292
+ON-branch sources: android/CMakeLists.txt:301, android/CMakeLists.txt:302
+OFF macro lines: android/CMakeLists.txt:305, android/CMakeLists.txt:306
 unguarded references: 0
 guarded references: 94
 dlsym UPnP entry points: -
@@ -85,7 +85,7 @@ verdict: ARMSX3_ENABLE_REMOTE_PLAY=OFF consistent: remote_play.cpp and remote_pl
 
 Licences (39): DECLARED_ONLY_NOT_BUILT=1, JSON_ONLY_CLAIM=3, OBSERVED_ENV_HEADER=1, OBSERVED_FILE=25, OBSERVED_HEADER=1, SYSTEM_PLATFORM=1, UNKNOWN_EXTERNAL_SOURCE=1, UNKNOWN_SUBMODULE_UNINITIALIZED=6
 ------------------------------------------------------------------------
-[SYSTEM_PLATFORM           ] Vulkan (platform library)  Platform library (NDK sysroot libvulkan.so and headers) (src=3rdparty/CMakeLists.txt:249)
+[SYSTEM_PLATFORM           ] Vulkan (platform library)  Platform library (NDK sysroot libvulkan.so and headers) (src=3rdparty/CMakeLists.txt:256)
 [OBSERVED_FILE             ] glslang                    BSD-3-Clause and others (multi-license; LICENSE.txt) (src=3rdparty/glslang/glslang/LICENSE.txt:1)
 [OBSERVED_FILE             ] SPIRV-Cross                Apache-2.0 (src=3rdparty/spirv-cross/SPIRV-Cross/LICENSE:2)
 [OBSERVED_FILE             ] LLVM                       Apache-2.0 WITH LLVM-exception (src=3rdparty/llvm/llvm/LICENSE.TXT:1)
@@ -106,7 +106,7 @@ Licences (39): DECLARED_ONLY_NOT_BUILT=1, JSON_ONLY_CLAIM=3, OBSERVED_ENV_HEADER
 [OBSERVED_FILE             ] protobuf                   BSD-3-Clause (src=3rdparty/protobuf/protobuf/LICENSE:1)
 [OBSERVED_FILE             ] pugixml                    MIT (src=3rdparty/pugixml/LICENSE.md:1)
 [OBSERVED_FILE             ] yaml-cpp                   MIT (src=3rdparty/yaml-cpp/yaml-cpp/LICENSE:1)
-[OBSERVED_ENV_HEADER       ] zlib (NDK sysroot)         zlib (NDK sysroot libz.a; zlib.h header observed) (src=/home/vgpnk/Android/Sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/zlib.h:4)
+[OBSERVED_ENV_HEADER       ] zlib (NDK sysroot)         zlib (NDK sysroot libz.a; zlib.h header observed) (src=$ANDROID_HOME/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include/zlib.h:4)
 [OBSERVED_FILE             ] zstd                       BSD-3-Clause (src=3rdparty/zstd/zstd/LICENSE:1)
 [OBSERVED_FILE             ] libchdr                    BSD-3-Clause (src=3rdparty/libchdr/LICENSE.txt:1)
 [OBSERVED_FILE             ] libpng                     libpng-2.0 (src=3rdparty/libpng/libpng/LICENSE:1)
@@ -119,7 +119,7 @@ Licences (39): DECLARED_ONLY_NOT_BUILT=1, JSON_ONLY_CLAIM=3, OBSERVED_ENV_HEADER
 [UNKNOWN_SUBMODULE_UNINITIALIZED] OpenCV                     UNKNOWN (src=-)
 [UNKNOWN_SUBMODULE_UNINITIALIZED] discord-rpc                UNKNOWN (src=-)
 [UNKNOWN_SUBMODULE_UNINITIALIZED] feralinteractive (GameMode) UNKNOWN (src=-)
-[DECLARED_ONLY_NOT_BUILT   ] ZeroFG                     GPL-2.0-or-later (declared; Apache-2.0 OR GPL-2.0-or-later dual license) (src=android/CMakeLists.txt:179)
+[DECLARED_ONLY_NOT_BUILT   ] ZeroFG                     GPL-2.0-or-later (declared; Apache-2.0 OR GPL-2.0-or-later dual license) (src=android/CMakeLists.txt:193)
      JSON DISCREPANCY: JSON lists ZeroFG/Xenia/{fmt} although not built by default.
 [OBSERVED_FILE             ] remote-play (in-repo ARMSX3 code) GPL-2.0-only (in-repo ARMSX3 sources; no separate third-party licence) (src=LICENSE:1)
 [JSON_ONLY_CLAIM           ] Abseil                     Apache-2.0 (open_source_licenses.json claim; Abseil fetched at configure time at pinned co (src=3rdparty/protobuf/CMakeLists.txt:33)
@@ -155,10 +155,10 @@ Risk table:
      observed: USE_SYSTEM_ZLIB=ON links NDK sysroot libz.a into the core; open_source_licenses.json has no zlib component (only miniz).
      issue:    zlib-licensed code is compiled into libarmsx3-core.so; its notice should appear in third-party notices.
 [MEDIUM] RISK-FFMPEG-SUBMODULE (UNKNOWN_LOCAL_LICENSE) - FFmpeg / 3rdparty/ffmpeg
-     observed: 3rdparty/ffmpeg submodule state=initialized; Android FFmpeg comes from tarball 8.1.1 with SHA512; gen_open_source_licenses.py expects 3rdparty/ffmpeg/copyright.
+     observed: 3rdparty/ffmpeg submodule state=uninitialized; Android FFmpeg comes from tarball 8.1.1 with SHA512; gen_open_source_licenses.py expects 3rdparty/ffmpeg/copyright.
      issue:    Cannot reproduce or verify LGPL text from the tree without initialising the submodule or reading the tarball; licence generator fails on missing 3rdparty/ffmpeg/copyright.
 [INFO] RISK-7ZIP (UNKNOWN_SUBMODULE_UNINITIALIZED) - 7zip SDK
-     observed: 3rdparty/7zip/7zip submodule state=present; on Android 3rdparty/7zip/CMakeLists only creates an INTERFACE target (no sources compiled).
+     observed: 3rdparty/7zip/7zip submodule state=uninitialized; on Android 3rdparty/7zip/CMakeLists only creates an INTERFACE target (no sources compiled).
      issue:    Unknown licence locally; does not affect the Android core build because no 7zip source is compiled on Android.
 [MEDIUM] RISK-ABSL-FETCH (SUPPLY_CHAIN_AND_LICENSE) - Abseil (configure-time FetchContent)
      observed: 3rdparty/protobuf/CMakeLists.txt declares FetchContent absl pinned at 76bb24329e8bf5f39704eb10d21b9a80befa7c81 when no target absl::strings exists and USE_SYSTEM_PROTOBUF=OFF; LICENSE JSON lists Abseil Apache-2.0.
@@ -169,21 +169,29 @@ open_source_licenses.json comparison:
 path=android/armsx3-ui/app/src/main/assets/licenses/open_source_licenses.json exists=False components=0 sha256=-
 basis: tools/deps/manifests/deps.json
 basis files: {'tools/deps/manifests/deps.json': True, 'tools/deps/manifests/LICENSES.md': True, '3rdparty/BUILD': False}
-missing from JSON (37): glslang, SPIRV-Cross, LLVM (with libc++), AsmJit, cubeb, Speex resampler, Oboe, SoundTouch, HIDAPI, libusb, Fusion, miniupnpc, wolfSSL, curl, Protocol Buffers, Abseil, utf8_range, pugixml, yaml-cpp, Zstandard, libchdr, LZMA SDK, miniz, libpng, RtMidi, librashader, FFmpeg, mimalloc, sse2neon, unordered_dense, stb, Vulkan Memory Allocator, AMD FidelityFX Super Resolution 1, Snapdragon Game Super Resolution, lsfg-vk, DXVK (DXBC translation), zlib (NDK sysroot)
-gen script missing text sources: none
+missing from JSON (36): glslang, SPIRV-Cross, LLVM (with libc++), AsmJit, cubeb, Speex resampler, Oboe, SoundTouch, HIDAPI, libusb, Fusion, miniupnpc, wolfSSL, Protocol Buffers, Abseil, utf8_range, pugixml, yaml-cpp, Zstandard, libchdr, LZMA SDK, miniz, libpng, RtMidi, librashader, FFmpeg, mimalloc, sse2neon, unordered_dense, stb, Vulkan Memory Allocator, AMD FidelityFX Super Resolution 1, Snapdragon Game Super Resolution, lsfg-vk, DXVK (DXBC translation), zlib (NDK sysroot)
+gen script missing text sources: android/tools/gen_open_source_licenses.py:76 3rdparty/ffmpeg/copyright
 
 Shell branch THIRD_PARTY_NOTICES status:
 ------------------------------------------------------------------------
-root=/home/vgpnk/Projects/ps3apk head=432bd66353502d112b97e76b544562475805ccd1 branch=tower/ps3apk/integration
+root=../../.. head=94a4aee165394ba91ec103b3bb23c8e7f2efe1b3 branch=tower/polish-20261221
 files={'open_source_licenses.json': False, 'GPL-2.0.txt': True, 'THIRD_PARTY_NOTICES.txt': True}
 GPL-2.0.txt matches repo LICENSE: True
 pending markers: none
-present core entries: glslang, SPIRV-Cross, LLVM, asmjit, cubeb, oboe, SoundTouch, hidapi, libusb, fusion, miniupnpc, wolfSSL, curl, protobuf, pugixml, yaml-cpp, zlib (NDK sysroot), zstd, libchdr, libpng, RtMidi, librashader, FFmpeg, mimalloc, Abseil, utf8_range, Speex resampler, LZMA SDK, miniz
+present core entries: glslang, SPIRV-Cross, LLVM, asmjit, cubeb, oboe, SoundTouch, hidapi, libusb, fusion, miniupnpc, wolfSSL, protobuf, pugixml, yaml-cpp, zlib (NDK sysroot), zstd, libchdr, libpng, RtMidi, librashader, FFmpeg, mimalloc, Abseil, utf8_range, Speex resampler, LZMA SDK, miniz
 missing core entries (0): none
 
-Closure: must_keep=25 closed_or_removable=9 uninitialized_submodules=0
+Closure: must_keep=24 closed_or_removable=10 uninitialized_submodules=8
+  submodule 3rdparty/7zip/7zip: state=uninitialized needed_by_android_core=False keys=[]
+  submodule 3rdparty/FAudio: state=uninitialized needed_by_android_core=False keys=['faudio']
+  submodule 3rdparty/discord-rpc/discord-rpc: state=uninitialized needed_by_android_core=False keys=['discord-rpc']
+  submodule 3rdparty/feralinteractive/feralinteractive: state=uninitialized needed_by_android_core=False keys=['feralinteractive']
+  submodule 3rdparty/ffmpeg: state=uninitialized needed_by_android_core=False keys=[]
+  submodule 3rdparty/libsdl-org/SDL: state=uninitialized needed_by_android_core=False keys=['sdl3']
+  submodule 3rdparty/opencv/opencv: state=uninitialized needed_by_android_core=False keys=['opencv']
+  submodule 3rdparty/zlib/zlib: state=uninitialized needed_by_android_core=False keys=['zlib']
 
-UNKNOWN (11):
+UNKNOWN (17):
   - [license] FAudio: UNKNOWN_SUBMODULE_UNINITIALIZED
   - [license] SDL3: UNKNOWN_SUBMODULE_UNINITIALIZED
   - [license] 7zip (SDK): UNKNOWN_SUBMODULE_UNINITIALIZED
@@ -195,7 +203,14 @@ UNKNOWN (11):
   - [license] Abseil: JSON_ONLY_CLAIM
   - [license] utf8_range: JSON_ONLY_CLAIM
   - [license] Speex resampler: JSON_ONLY_CLAIM
+  - [submodule] FAudio: uninitialized
+  - [submodule] SDL3: uninitialized
+  - [submodule] zlib: uninitialized
+  - [submodule] OpenCV: uninitialized
+  - [submodule] discord-rpc: uninitialized
+  - [submodule] feralinteractive (GameMode): uninitialized
 
-BLOCKED (0):
+BLOCKED (1):
+  - [so_artifact] libarmsx3-core.so not built in tree; so_audit.sh will report BLOCKED
 
 All error-severity invariants pass.
